@@ -7,6 +7,8 @@ var building_order := []     # ids in the order they appear in the JSON (toolbar
 var terrain := {}            # id -> definition
 var terrain_by_symbol := {}  # map symbol -> terrain id
 var housing_tiers := []      # index = tier level
+var goods := {}              # id -> definition (prices, storage, consumption)
+var goods_order := []
 var economy := {}
 
 
@@ -33,7 +35,18 @@ func load_all() -> void:
 	for t in housing_tiers:
 		t["_color"] = Color(t.get("color", "#ff00ff"))
 
+	goods.clear()
+	goods_order.clear()
+	for g in _load_json("res://data/goods.json").get("goods", []):
+		g["_color"] = Color(g.get("color", "#ff00ff"))
+		goods[g["id"]] = g
+		goods_order.append(g["id"])
+
 	economy = _load_json("res://data/economy.json")
+
+
+func good_name(id: String) -> String:
+	return goods.get(id, {}).get("name", id)
 
 
 func econ(key: String, default_value = 0):

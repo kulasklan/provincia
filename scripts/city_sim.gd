@@ -1,5 +1,8 @@
 extends Node
-## City state and the monthly simulation: placement, coverage, food, housing, budget.
+## City state: map, buildings, stores, trade settings, placement rules, roads and
+## service coverage, save/load. The monthly rules live in sim/monthly.gd.
+
+const Monthly = preload("res://scripts/sim/monthly.gd")
 
 signal map_changed
 signal stats_changed
@@ -8,6 +11,7 @@ signal message(text: String)
 const MONTHS := ["Ianuarius", "Februarius", "Martius", "Aprilis", "Maius", "Iunius",
 	"Iulius", "Augustus", "September", "October", "November", "December"]
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const SAVE_VERSION := 2
 
 var width := 0
 var height := 0
@@ -18,15 +22,17 @@ var buildings := {}     # uid -> instance dictionary
 var next_uid := 1
 
 var funds := 0.0
-var food_stock := 0.0
+var stock := {}         # good id -> amount in city stores
+var trade := {}         # good id -> {"mode": "none" | "import" | "export", "keep": int}
 var month := 0
 var year := 112
 var population := 0
-var last_income := 0
-var last_expense := 0
-var last_food_made := 0
-var last_food_eaten := 0
+
+# Results of the last month, shown in the HUD.
+var stats := {}
+
 var speed := 1          # 0 = paused
+var save_path := "user://provincia_save.json"   # tests point this elsewhere
 var _time_acc := 0.0
 
 
@@ -45,15 +51,28 @@ func setup(map_data: Dictionary) -> void:
 			var sym: String = row[x] if x < row.length() else "."
 			terrain[idx(x, y)] = GameData.terrain_id_for_symbol(sym)
 			owner_uid[idx(x, y)] = -1
-	funds = float(map_data.get("start_funds", GameData.econ("start_funds", 3000)))
-	food_stock = float(map_data.get("start_food", 0))
+	funds = float(map_data.get("start_funds", GameData.econ("start_funds", 1500)))
+	_reset_goods(map_data.get("start_goods", {}), {})
 	year = int(map_data.get("start_year", 112))
 	month = 0
 	buildings.clear()
 	next_uid = 1
 	population = 0
+	stats = Monthly.empty_stats()
 	map_changed.emit()
 	stats_changed.emit()
+
+
+func _reset_goods(start_stock: Dictionary, saved_trade: Dictionary) -> void:
+	stock.clear()
+	trade.clear()
+	for g in GameData.goods_order:
+		stock[g] = float(start_stock.get(g, 0))
+		var t: Dictionary = saved_trade.get(g, {})
+		trade[g] = {
+			"mode": t.get("mode", "none"),
+			"keep": int(t.get("keep", GameData.goods[g].get("default_keep", 50))),
+		}
 
 
 func _process(delta: float) -> void:
@@ -68,6 +87,22 @@ func _process(delta: float) -> void:
 
 func set_speed(s: int) -> void:
 	speed = s
+	stats_changed.emit()
+
+
+func monthly_tick() -> void:
+	_refresh_connections()
+	Monthly.run(self)
+	month += 1
+	if month >= 12:
+		month = 0
+		year += 1
+	map_changed.emit()
+	stats_changed.emit()
+
+
+func set_trade(good: String, mode: String, keep: int) -> void:
+	trade[good] = {"mode": mode, "keep": maxi(0, keep)}
 	stats_changed.emit()
 
 
@@ -113,21 +148,64 @@ func house_capacity(b: Dictionary) -> int:
 	return int(GameData.housing_tiers[b["tier"]].get("capacity", 0))
 
 
+func workers_of(b: Dictionary) -> int:
+	return int(def_of(b).get("workers", 0))
+
+
+## 0..1: how well staffed a building is. Buildings that need no workers count as 1 if on a road.
+func staff_ratio(b: Dictionary) -> float:
+	if not b["connected"]:
+		return 0.0
+	var w := workers_of(b)
+	if w <= 0:
+		return 1.0
+	return float(b.get("staff", 0.0)) / w
+
+
+## Storage limit per good: base amount plus every staffed granary/warehouse.
+func storage_capacity() -> Dictionary:
+	var cap := {}
+	for g in GameData.goods_order:
+		cap[g] = float(GameData.goods[g].get("base_storage", 0))
+	for b in buildings.values():
+		var st: Dictionary = def_of(b).get("storage", {})
+		if st.is_empty() or staff_ratio(b) <= 0.0:
+			continue
+		for g in st.get("goods", []):
+			if cap.has(g):
+				cap[g] += float(st.get("capacity", 0))
+	return cap
+
+
 # ---------- placement ----------
 
 ## Returns "" if the building can be placed, otherwise a reason.
 func check_place(id: String, x: int, y: int) -> String:
 	var def: Dictionary = GameData.buildings[id]
 	var size := footprint(id)
+	var allowed: Array = def.get("allowed_terrain", [])
 	for ty in range(y, y + size.y):
 		for tx in range(x, x + size.x):
 			if not in_bounds(tx, ty):
 				return "Outside the map"
 			if owner_uid[idx(tx, ty)] != -1:
 				return "Something is already built there"
-			var t := terrain_def(Vector2i(tx, ty))
-			if not t.get("buildable", true):
+			var tid: String = terrain[idx(tx, ty)]
+			var t: Dictionary = GameData.terrain[tid]
+			if allowed.size() > 0:
+				if not allowed.has(tid):
+					return def.get("placement_hint", "Can't build on %s" % String(t.get("name", "that")).to_lower())
+			elif not t.get("buildable", true):
 				return "Can't build on %s" % String(t.get("name", "that")).to_lower()
+	var near: String = def.get("requires_adjacent_terrain", "")
+	if near != "":
+		var found := false
+		for n in _adjacent_rect(x, y, size.x, size.y):
+			if in_bounds(n.x, n.y) and terrain[idx(n.x, n.y)] == near:
+				found = true
+				break
+		if not found:
+			return def.get("placement_hint", "Must be next to " + near)
 	if funds < float(def.get("cost", 0)):
 		return "Not enough denarii"
 	return ""
@@ -139,7 +217,8 @@ func place(id: String, x: int, y: int) -> String:
 		return reason
 	var size := footprint(id)
 	var b := {"uid": next_uid, "id": id, "x": x, "y": y, "w": size.x, "h": size.y,
-		"pop": 0, "tier": 0, "water": false, "food": false, "connected": false}
+		"pop": 0, "tier": 0, "water": false, "connected": false,
+		"staff": 0.0, "output": 0.0, "status": "Waiting for next month"}
 	buildings[next_uid] = b
 	for ty in range(y, y + size.y):
 		for tx in range(x, x + size.x):
@@ -185,15 +264,19 @@ func demolish(x: int, y: int) -> String:
 
 # ---------- roads & coverage ----------
 
-func _adjacent_tiles(b: Dictionary) -> Array:
+func _adjacent_rect(x: int, y: int, w: int, h: int) -> Array:
 	var out := []
-	for tx in range(b["x"], b["x"] + b["w"]):
-		out.append(Vector2i(tx, b["y"] - 1))
-		out.append(Vector2i(tx, b["y"] + b["h"]))
-	for ty in range(b["y"], b["y"] + b["h"]):
-		out.append(Vector2i(b["x"] - 1, ty))
-		out.append(Vector2i(b["x"] + b["w"], ty))
+	for tx in range(x, x + w):
+		out.append(Vector2i(tx, y - 1))
+		out.append(Vector2i(tx, y + h))
+	for ty in range(y, y + h):
+		out.append(Vector2i(x - 1, ty))
+		out.append(Vector2i(x + w, ty))
 	return out
+
+
+func _adjacent_tiles(b: Dictionary) -> Array:
+	return _adjacent_rect(b["x"], b["y"], b["w"], b["h"])
 
 
 func _refresh_connections() -> void:
@@ -208,10 +291,21 @@ func _refresh_connections() -> void:
 				break
 
 
+## Road reach of a service: full range when fully staffed, shorter with fewer workers.
+func service_range(b: Dictionary) -> int:
+	var r := int(def_of(b).get("range", 0))
+	if workers_of(b) <= 0:
+		return r if b["connected"] else 0
+	var s := staff_ratio(b)
+	return 0 if s <= 0.0 else maxi(1, ceili(r * s))
+
+
 ## Road tiles reachable from a building within its range: tile -> distance.
 func road_reach(b: Dictionary) -> Dictionary:
-	var max_dist := int(def_of(b).get("range", 0))
+	var max_dist := service_range(b)
 	var dist := {}
+	if max_dist <= 0:
+		return dist
 	var queue := []
 	for t in _adjacent_tiles(b):
 		if is_road(t) and not dist.has(t):
@@ -242,116 +336,18 @@ func houses_served_by(b: Dictionary) -> Dictionary:
 	return out
 
 
-func _coverage(service: String) -> Dictionary:
-	var covered := {}
-	for b in buildings.values():
-		if def_of(b).get("service", "") == service:
-			covered.merge(houses_served_by(b))
-	return covered
-
-
-# ---------- monthly simulation ----------
-
-func monthly_tick() -> void:
-	_refresh_connections()
-	var econ := GameData.economy
-
-	# 1. Production
-	var made := 0.0
-	for b in buildings.values():
-		if type_of(b) == "producer" and b["connected"]:
-			made += float(def_of(b).get("produces", {}).get("food", 0))
-	food_stock = minf(food_stock + made, float(econ.get("food_storage_max", 1000)))
-
-	# 2. Services and food distribution
-	var water := _coverage("water")
-	var markets := _coverage("food")
-	var per_person := float(econ.get("food_per_resident", 0.5))
-	var eaten := 0.0
-	var houses := []
-	for b in buildings.values():
-		if type_of(b) == "house":
-			houses.append(b)
-	houses.sort_custom(func(a, c): return a["uid"] < c["uid"])
-	for h in houses:
-		h["water"] = water.has(h["uid"])
-		h["food"] = false
-		if markets.has(h["uid"]) and h["pop"] > 0:
-			var need: float = h["pop"] * per_person
-			if food_stock >= need:
-				food_stock -= need
-				eaten += need
-				h["food"] = true
-
-	# 3. Housing evolution and migration
-	population = 0
-	for h in houses:
-		var target := _best_tier(h)
-		if target > h["tier"]:
-			h["tier"] += 1          # grow one step per month
-		elif target < h["tier"]:
-			h["tier"] = target      # decline immediately
-		var cap := house_capacity(h)
-		if not h["connected"]:
-			h["pop"] = maxi(0, h["pop"] - int(econ.get("emigration_per_month", 1)))
-		elif h["pop"] < cap:
-			h["pop"] = mini(cap, h["pop"] + int(econ.get("immigration_per_month", 2)))
-		elif h["pop"] > cap:
-			h["pop"] = cap
-		population += h["pop"]
-
-	# 4. Budget
-	var income := population * float(econ.get("tax_per_resident", 0.5))
-	var expense := 0.0
-	for b in buildings.values():
-		expense += float(def_of(b).get("upkeep", 0))
-	funds += income - expense
-	last_income = int(round(income))
-	last_expense = int(round(expense))
-	last_food_made = int(round(made))
-	last_food_eaten = int(round(eaten))
-
-	# 5. Calendar
-	month += 1
-	if month >= 12:
-		month = 0
-		year += 1
-	map_changed.emit()
-	stats_changed.emit()
-
-
-func _best_tier(h: Dictionary) -> int:
-	var tiers := GameData.housing_tiers
-	for i in range(tiers.size() - 1, -1, -1):
-		var ok := true
-		for need in tiers[i].get("needs", []):
-			if not h.get(need, false):
-				ok = false
-				break
-		if ok:
-			return i
-	return 0
-
-
 # ---------- save / load ----------
-
-var save_path := "user://provincia_save.json"   # tests point this elsewhere
-const SAVE_VERSION := 1
-
 
 func save_game() -> String:
 	var list := []
 	for b in buildings.values():
-		var copy: Dictionary = b.duplicate()
-		list.append(copy)
+		list.append(b.duplicate())
 	var data := {
 		"version": SAVE_VERSION, "map_name": map_name, "width": width, "height": height,
 		"terrain": terrain, "buildings": list, "next_uid": next_uid,
-		"funds": funds, "food_stock": food_stock, "month": month, "year": year,
-		"last_income": last_income, "last_expense": last_expense,
-		"last_food_made": last_food_made, "last_food_eaten": last_food_eaten,
+		"funds": funds, "stock": stock, "trade": trade, "month": month, "year": year,
+		"stats": stats,
 	}
-	_extra_save(data)
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return "Could not write the save file"
@@ -383,20 +379,19 @@ func load_game() -> String:
 		for k in ["uid", "x", "y", "w", "h", "pop", "tier"]:
 			b[k] = int(b.get(k, 0))
 		b["tier"] = clampi(b["tier"], 0, GameData.housing_tiers.size() - 1)
+		b["staff"] = float(b.get("staff", 0.0))
 		buildings[b["uid"]] = b
 		for ty in range(b["y"], b["y"] + b["h"]):
 			for tx in range(b["x"], b["x"] + b["w"]):
 				owner_uid[idx(tx, ty)] = b["uid"]
 	next_uid = int(data.get("next_uid", buildings.size() + 1))
 	funds = float(data.get("funds", 0))
-	food_stock = float(data.get("food_stock", 0))
+	var saved_stock: Dictionary = data.get("stock", {"food": data.get("food_stock", 0)})   # v1 saves had only food
+	_reset_goods(saved_stock, data.get("trade", {}))
 	month = int(data.get("month", 0))
 	year = int(data.get("year", 112))
-	last_income = int(data.get("last_income", 0))
-	last_expense = int(data.get("last_expense", 0))
-	last_food_made = int(data.get("last_food_made", 0))
-	last_food_eaten = int(data.get("last_food_eaten", 0))
-	_extra_load(data)
+	stats = Monthly.empty_stats()
+	stats.merge(data.get("stats", {}), true)
 	_refresh_connections()
 	population = 0
 	for b in buildings.values():
@@ -405,15 +400,6 @@ func load_game() -> String:
 	map_changed.emit()
 	stats_changed.emit()
 	return ""
-
-
-## Hooks for systems added later (goods, trade) to store their own state.
-func _extra_save(_data: Dictionary) -> void:
-	pass
-
-
-func _extra_load(_data: Dictionary) -> void:
-	pass
 
 
 func date_text() -> String:

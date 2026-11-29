@@ -1,20 +1,26 @@
 extends CanvasLayer
-## Top bar (budget, population, food, date, speed), build toolbar, tile info and messages.
+## Top bar (money, people, workers, food, date, speed), build toolbar, tile info,
+## warnings, messages and the Stores & Trade window.
 
-const HELP := "Left-click / drag: build    Right-click or Esc: cancel tool\nWASD / arrows / middle-drag: move    Wheel: zoom    Space: pause\nHover a Well or Market to see which houses it serves."
+const TradePanel = preload("res://scripts/trade_panel.gd")
+const HELP := "Left-click / drag: build    Right-click or Esc: cancel tool\nWASD / arrows / middle-drag: move    Wheel: zoom    Space: pause\nHover a building to see how it is doing.\nRed dot = needs a road. Orange dot = short of workers or goods."
 
 var sim
 var view
 var _funds: Label
 var _pop: Label
+var _workers: Label
 var _food: Label
 var _budget: Label
 var _date: Label
 var _info: Label
+var _warn: Label
 var _msg: Label
 var _msg_time := 0.0
 var _tool_buttons := {}
 var _speed_buttons := {}
+var _trade_panel: PanelContainer
+var _trade_button: Button
 
 
 func setup(s, v) -> void:
@@ -46,10 +52,11 @@ func _build_ui() -> void:
 	add_child(top)
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	var tb := HBoxContainer.new()
-	tb.add_theme_constant_override("separation", 28)
+	tb.add_theme_constant_override("separation", 22)
 	top.add_child(tb)
 	_funds = _label(tb)
 	_pop = _label(tb)
+	_workers = _label(tb)
 	_food = _label(tb)
 	_budget = _label(tb)
 	var spacer := Control.new()
@@ -60,43 +67,66 @@ func _build_ui() -> void:
 		var sb := _button(tb, s[1])
 		sb.pressed.connect(func(): sim.set_speed(s[0]))
 		_speed_buttons[s[0]] = sb
-	var save_b := _button(tb, "Save", false)
-	save_b.pressed.connect(func(): _report(sim.save_game(), "Game saved"))
-	var load_b := _button(tb, "Load", false)
-	load_b.pressed.connect(func(): _report(sim.load_game(), "Game loaded"))
 
 	var bottom := PanelContainer.new()
 	add_child(bottom)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var bb := HBoxContainer.new()
-	bb.add_theme_constant_override("separation", 8)
+	var bb := HFlowContainer.new()
+	bb.add_theme_constant_override("h_separation", 6)
+	bb.add_theme_constant_override("v_separation", 4)
 	bottom.add_child(bb)
 	for id in GameData.building_order:
 		var def: Dictionary = GameData.buildings[id]
 		if not def.get("buildable", true):
 			continue
-		var b := _button(bb, "%s (%d)" % [def["name"], int(def.get("cost", 0))])
-		b.tooltip_text = def.get("description", "")
+		var b := _button(bb, "%s %d" % [def["name"], int(def.get("cost", 0))])
+		var tip: String = def.get("description", "")
+		if int(def.get("workers", 0)) > 0:
+			tip += "\nWorkers: %d" % int(def["workers"])
+		if def.get("upkeep", 0) > 0:
+			tip += "\nUpkeep: %d / month" % int(def["upkeep"])
+		b.tooltip_text = tip
 		b.pressed.connect(func(): _select(id))
 		_tool_buttons[id] = b
 	var bz := _button(bb, "Clear / Demolish")
 	bz.tooltip_text = "Remove buildings or clear forest. Drag to clear an area."
 	bz.pressed.connect(func(): _select(view.BULLDOZE))
 	_tool_buttons[view.BULLDOZE] = bz
+	_trade_button = _button(bb, "Stores & Trade")
+	_trade_button.pressed.connect(_toggle_trade_panel)
+	var save_b := _button(bb, "Save", false)
+	save_b.pressed.connect(func(): _report(sim.save_game(), "Game saved"))
+	var load_b := _button(bb, "Load", false)
+	load_b.pressed.connect(func(): _report(sim.load_game(), "Game loaded"))
 
 	var info_panel := PanelContainer.new()
 	info_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_panel.position = Vector2(8, 48)
 	add_child(info_panel)
+	var info_box := VBoxContainer.new()
+	info_panel.add_child(info_box)
 	_info = Label.new()
-	info_panel.add_child(_info)
+	info_box.add_child(_info)
+	_warn = Label.new()
+	_warn.add_theme_color_override("font_color", Color(1, 0.55, 0.4))
+	info_box.add_child(_warn)
+
+	_trade_panel = TradePanel.new()
+	add_child(_trade_panel)
+	_trade_panel.setup(sim)
+	_trade_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_trade_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_trade_panel.offset_top = 48
+	_trade_panel.offset_right = -8
+	_trade_panel.visible = false
 
 	_msg = Label.new()
 	add_child(_msg)
 	_msg.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_msg.offset_top = 90
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_msg.add_theme_font_size_override("font_size", 20)
 	_msg.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
 	_msg.add_theme_constant_override("outline_size", 6)
@@ -123,6 +153,11 @@ func _button(parent: Control, text: String, toggle := true) -> Button:
 	return b
 
 
+func _toggle_trade_panel() -> void:
+	_trade_panel.visible = _trade_button.button_pressed
+	_trade_panel.refresh()
+
+
 func _select(id: String) -> void:
 	view.set_tool("" if view.tool == id else id)
 
@@ -135,14 +170,33 @@ func _on_tool_changed(t: String) -> void:
 # ---------- content ----------
 
 func _refresh() -> void:
+	var st: Dictionary = sim.stats
 	_funds.text = "Denarii: %d" % int(sim.funds)
 	_funds.add_theme_color_override("font_color", Color(1, 0.4, 0.4) if sim.funds < 0 else Color(1, 0.9, 0.5))
 	_pop.text = "Population: %d" % sim.population
-	_food.text = "Food: %d  (+%d / -%d)" % [int(sim.food_stock), sim.last_food_made, sim.last_food_eaten]
-	_budget.text = "Last month: +%d / -%d" % [sim.last_income, sim.last_expense]
+	_workers.text = "Workers: %d   Jobs: %d" % [int(st.get("labor", 0)), int(st.get("jobs", 0))]
+	var food_name := GameData.good_name("food")
+	_food.text = "%s: %d  (+%d / -%d)" % [food_name, int(sim.stock.get("food", 0)),
+		roundi(st.get("made", {}).get("food", 0)), roundi(st.get("used", {}).get("food", 0))]
+	_budget.text = "Last month: +%d / -%d" % [int(st.get("income", 0)), int(st.get("expense", 0))]
 	_date.text = sim.date_text()
 	for s in _speed_buttons:
 		_speed_buttons[s].set_pressed_no_signal(s == sim.speed)
+
+	var warnings := []
+	if st.get("immigration_blocked", false):
+		warnings.append("Too many unemployed (%d) - new settlers stay away. Build workplaces!" % int(st["unemployed"]))
+	elif int(st.get("unemployed", 0)) > 0:
+		warnings.append("Unemployed: %d" % int(st["unemployed"]))
+	if int(st.get("jobs", 0)) > int(st.get("labor", 0)):
+		warnings.append("Not enough workers - %d jobs empty, buildings work slower." % (int(st["jobs"]) - int(st["labor"])))
+	if sim.funds < 0:
+		warnings.append("The treasury is in debt - you can't build.")
+	_warn.text = "\n".join(PackedStringArray(warnings))
+	_workers.add_theme_color_override("font_color", Color(1, 0.55, 0.4) if warnings.size() > 0 and sim.funds >= 0 else Color.WHITE)
+
+	if _trade_panel.visible:
+		_trade_panel.refresh()
 	_on_hover(view.hover)
 
 
@@ -153,27 +207,66 @@ func _on_hover(t: Vector2i) -> void:
 	var u: int = sim.uid_at(t)
 	if u == -1:
 		var td: Dictionary = sim.terrain_def(t)
-		var note := "can build" if td.get("buildable", true) else ("clear it first" if td.get("clearable", false) else "can't build")
+		var note := "can build" if td.get("buildable", true) else ("clear it first" if td.get("clearable", false) else "can't build houses here")
 		_info.text = "%s  (%s)\n\n%s" % [td.get("name", "?"), note, HELP]
 		return
 	var b: Dictionary = sim.buildings[u]
 	var def: Dictionary = sim.def_of(b)
 	var lines := [def.get("name", "?")]
+	var workers := int(def.get("workers", 0))
+	if workers > 0:
+		lines.append("Workers: %d / %d" % [roundi(b.get("staff", 0.0)), workers])
 	match def.get("type", ""):
 		"house":
-			var tier: Dictionary = GameData.housing_tiers[b["tier"]]
-			lines.append("%s - %d / %d residents" % [tier["name"], b["pop"], sim.house_capacity(b)])
-			lines.append("Water: %s    Food: %s" % ["yes" if b["water"] else "no", "yes" if b["food"] else "no"])
-			if b["tier"] + 1 < GameData.housing_tiers.size():
-				var nxt: Dictionary = GameData.housing_tiers[b["tier"] + 1]
-				lines.append("To become %s it needs: %s" % [nxt["name"], ", ".join(PackedStringArray(nxt.get("needs", [])))])
+			_house_lines(b, lines)
 		"producer":
-			var prod: Dictionary = def.get("produces", {})
-			lines.append("Produces %d food / month" % int(prod.get("food", 0)) if b["connected"] else "Idle - no road")
+			lines.append(_recipe_text(def))
+			lines.append("Status: %s  (%d%%)" % [b.get("status", "-"), roundi(b.get("output", 0.0) * 100)])
 		"service":
-			lines.append("Serves %d houses (range %d road tiles)" % [sim.houses_served_by(b).size(), int(def.get("range", 0))])
+			lines.append("Serves %d houses (reach %d of %d road tiles)" % [
+				sim.houses_served_by(b).size(), sim.service_range(b), int(def.get("range", 0))])
+		"storage":
+			var stor: Dictionary = def.get("storage", {})
+			var names := PackedStringArray()
+			for g in stor.get("goods", []):
+				names.append(GameData.good_name(g))
+			lines.append("Room for %d more of: %s" % [int(stor.get("capacity", 0)), ", ".join(names)])
+		"trade":
+			lines.append("Moves up to %d goods / month (now %d)" % [
+				int(def.get("trade_capacity", 0)), roundi(float(def.get("trade_capacity", 0)) * sim.staff_ratio(b))])
+			lines.append("Set up trade in 'Stores & Trade'")
 	if not b["connected"]:
 		lines.append("! Needs a road next to it")
 	if def.get("upkeep", 0) > 0:
 		lines.append("Upkeep: %d / month" % int(def["upkeep"]))
 	_info.text = "\n".join(PackedStringArray(lines))
+
+
+func _house_lines(b: Dictionary, lines: Array) -> void:
+	var tiers := GameData.housing_tiers
+	var tier: Dictionary = tiers[b["tier"]]
+	lines.append("%s - %d / %d residents" % [tier["name"], b["pop"], sim.house_capacity(b)])
+	var have := ["Water: %s" % ("yes" if b["water"] else "no")]
+	for g in GameData.goods_order:
+		if float(GameData.goods[g].get("consumed_per_resident", 0)) > 0:
+			have.append("%s: %s" % [GameData.good_name(g), "yes" if b.get(g, false) else "no"])
+	lines.append("    ".join(PackedStringArray(have)))
+	if b["tier"] + 1 < tiers.size():
+		var nxt: Dictionary = tiers[b["tier"] + 1]
+		var needs := PackedStringArray()
+		for n in nxt.get("needs", []):
+			needs.append("water" if n == "water" else GameData.good_name(n).to_lower())
+		lines.append("To become %s it needs: %s" % [nxt["name"], ", ".join(needs)])
+
+
+func _recipe_text(def: Dictionary) -> String:
+	var outs := PackedStringArray()
+	for g in def.get("produces", {}):
+		outs.append("%d %s" % [int(def["produces"][g]), GameData.good_name(g).to_lower()])
+	var ins := PackedStringArray()
+	for g in def.get("consumes", {}):
+		ins.append("%d %s" % [int(def["consumes"][g]), GameData.good_name(g).to_lower()])
+	var text := "Makes " + ", ".join(outs)
+	if ins.size() > 0:
+		text += " from " + ", ".join(ins)
+	return text + " / month (full staff)"

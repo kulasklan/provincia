@@ -2,6 +2,7 @@
   "terrain": [
     { "id": "grass", "symbol": ".", "name": "Grass", "buildable": true, "color": "#6c9a48", "sprite": "" },
     { "id": "water", "symbol": "~", "name": "River", "buildable": false, "color": "#3c6fa8", "sprite": "" },
-    { "id": "forest", "symbol": "T", "name": "Forest", "buildable": false, "clearable": true, "clear_cost": 8, "clears_to": "grass", "decor": "tree", "color": "#4d7a35", "sprite": "" }
+    { "id": "forest", "symbol": "T", "name": "Forest", "buildable": false, "clearable": true, "clear_cost": 8, "clears_to": "grass", "decor": "tree", "color": "#4d7a35", "sprite": "" },
+    { "id": "rock", "symbol": "^", "name": "Hills (iron ore)", "buildable": false, "decor": "rock", "color": "#8a8478", "sprite": "" }
   ]
 }

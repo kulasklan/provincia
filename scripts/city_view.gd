@@ -147,10 +147,16 @@ func _draw_terrain() -> void:
 			if (x + y) % 2 == 1:
 				c = c.darkened(0.05)
 			draw_colored_polygon(pts, c)
-			if td.get("decor", "") == "tree":
-				var base := Iso.tile_to_world(x, y)
-				draw_colored_polygon(PackedVector2Array([
-					base + Vector2(-9, 4), base + Vector2(9, 4), base + Vector2(0, -22)]), c.darkened(0.35))
+			var base := Iso.tile_to_world(x, y)
+			match td.get("decor", ""):
+				"tree":
+					draw_colored_polygon(PackedVector2Array([
+						base + Vector2(-9, 4), base + Vector2(9, 4), base + Vector2(0, -22)]), c.darkened(0.35))
+				"rock":
+					draw_colored_polygon(PackedVector2Array([
+						base + Vector2(-16, 6), base + Vector2(14, 6), base + Vector2(-2, -10)]), c.lightened(0.15))
+					draw_colored_polygon(PackedVector2Array([
+						base + Vector2(-2, 6), base + Vector2(14, 6), base + Vector2(-2, -10)]), c.darkened(0.2))
 
 
 func _height_of(b: Dictionary) -> float:
@@ -188,7 +194,16 @@ func _draw_building(b: Dictionary) -> void:
 	if label != "":
 		_draw_text(top_center + Vector2(0, 4), label, 11, Color.WHITE)
 	if not b["connected"] and def.get("type", "") != "road":
-		draw_circle(top_center - Vector2(0, 10), 5, Color(0.9, 0.15, 0.1))   # "needs a road" marker
+		draw_circle(top_center - Vector2(0, 10), 5, Color(0.9, 0.15, 0.1))   # red: needs a road
+	elif _has_problem(b, def):
+		draw_circle(top_center - Vector2(0, 10), 5, Color(1.0, 0.6, 0.1))    # orange: workers/input/storage problem
+
+
+func _has_problem(b: Dictionary, def: Dictionary) -> bool:
+	if int(def.get("workers", 0)) > 0 and sim.staff_ratio(b) < 0.999:
+		return true
+	return def.get("type", "") == "producer" and b.get("status", "Working") != "Working" \
+		and b.get("status", "") != "Waiting for next month"
 
 
 func _draw_box(pts: PackedVector2Array, h: float, color: Color) -> void:

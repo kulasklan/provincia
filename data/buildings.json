@@ -1,72 +1,78 @@
 {
   "buildings": [
     {
-      "id": "road",
-      "name": "Road",
-      "type": "road",
-      "cost": 6,
-      "upkeep": 0,
-      "size": [1, 1],
-      "height": 0,
-      "color": "#b8a07a",
-      "placement": "line",
-      "sprite": "",
-      "description": "Connects buildings. Services reach houses only along roads."
+      "id": "road", "name": "Road", "type": "road", "cost": 6, "upkeep": 0, "workers": 0,
+      "size": [1, 1], "height": 0, "color": "#b8a07a", "placement": "line", "sprite": "",
+      "allowed_terrain": ["grass", "rock"],
+      "description": "Connects buildings. Services reach houses only along roads. Can cross hills."
     },
     {
-      "id": "house",
-      "name": "Housing Plot",
-      "type": "house",
-      "cost": 15,
-      "upkeep": 0,
-      "size": [1, 1],
-      "placement": "area",
-      "sprite": "",
-      "description": "Settlers move in if the plot touches a road. Grows bigger with water and food."
+      "id": "house", "name": "Housing Plot", "type": "house", "cost": 15, "upkeep": 0, "workers": 0,
+      "size": [1, 1], "placement": "area", "sprite": "",
+      "description": "Settlers move in if the plot touches a road. Grows with water, food and pottery. Residents provide workers."
     },
     {
-      "id": "well",
-      "name": "Well",
-      "type": "service",
-      "service": "water",
-      "range": 8,
-      "cost": 60, "upkeep": 2,
-      "size": [1, 1],
-      "height": 14,
-      "color": "#4a90d9",
-      "label": "Well",
-      "placement": "single",
-      "sprite": "",
-      "description": "Supplies water to houses within 8 road tiles."
+      "id": "well", "name": "Well", "type": "service", "service": "water", "range": 8,
+      "cost": 60, "upkeep": 2, "workers": 0,
+      "size": [1, 1], "height": 14, "color": "#4a90d9", "label": "Well", "placement": "single", "sprite": "",
+      "description": "Supplies water to houses within 8 road tiles. Needs no workers."
     },
     {
-      "id": "farm",
-      "name": "Wheat Farm",
-      "type": "producer",
-      "produces": { "food": 40 },
-      "cost": 150, "upkeep": 5,
-      "size": [3, 3],
-      "height": 4,
-      "color": "#d9c341",
-      "label": "Farm",
-      "placement": "single",
-      "sprite": "",
-      "description": "Grows 40 food per month into the city stores. Needs a road."
+      "id": "market", "name": "Market", "type": "service", "service": "market", "range": 10,
+      "distributes": ["food", "pottery"],
+      "cost": 120, "upkeep": 5, "workers": 4,
+      "size": [2, 2], "height": 22, "color": "#c0504d", "label": "Market", "placement": "single", "sprite": "",
+      "description": "Hands out wheat and pottery from the city stores to houses within 10 road tiles. Fewer workers = shorter reach."
     },
     {
-      "id": "market",
-      "name": "Market",
-      "type": "service",
-      "service": "food",
-      "range": 10,
-      "cost": 120, "upkeep": 5,
-      "size": [2, 2],
-      "height": 22,
-      "color": "#c0504d",
-      "label": "Market",
-      "placement": "single",
-      "sprite": "",
-      "description": "Hands out stored food to houses within 10 road tiles."
+      "id": "farm", "name": "Wheat Farm", "type": "producer", "produces": { "food": 40 },
+      "cost": 150, "upkeep": 5, "workers": 8,
+      "size": [3, 3], "height": 4, "color": "#d9c341", "label": "Farm", "placement": "single", "sprite": "",
+      "description": "Grows 40 wheat per month with 8 workers."
+    },
+    {
+      "id": "granary", "name": "Granary", "type": "storage", "storage": { "goods": ["food"], "capacity": 400 },
+      "cost": 100, "upkeep": 2, "workers": 2,
+      "size": [2, 2], "height": 20, "color": "#e8d9a0", "label": "Granary", "placement": "single", "sprite": "",
+      "description": "Stores 400 more wheat. Without granaries the city holds only 150."
+    },
+    {
+      "id": "warehouse", "name": "Warehouse", "type": "storage", "storage": { "goods": ["clay", "pottery", "iron", "tools"], "capacity": 200 },
+      "cost": 120, "upkeep": 3, "workers": 3,
+      "size": [2, 2], "height": 18, "color": "#8b6f4e", "label": "Warehouse", "placement": "single", "sprite": "",
+      "description": "Stores 200 more of each: clay, pottery, iron, tools. Without one the city holds only 40 of each."
+    },
+    {
+      "id": "clay_pit", "name": "Clay Pit", "type": "producer", "produces": { "clay": 30 },
+      "cost": 80, "upkeep": 2, "workers": 5,
+      "requires_adjacent_terrain": "water", "placement_hint": "A Clay Pit must touch the river",
+      "size": [2, 2], "height": 3, "color": "#a0522d", "label": "Clay Pit", "placement": "single", "sprite": "",
+      "description": "Digs 30 clay per month. Must be built next to the river."
+    },
+    {
+      "id": "pottery_workshop", "name": "Potter", "type": "producer", "consumes": { "clay": 20 }, "produces": { "pottery": 20 },
+      "cost": 140, "upkeep": 3, "workers": 6,
+      "size": [2, 2], "height": 20, "color": "#d2691e", "label": "Potter", "placement": "single", "sprite": "",
+      "description": "Turns 20 clay into 20 pottery per month. Houses need pottery to become a Domus."
+    },
+    {
+      "id": "iron_mine", "name": "Iron Mine", "type": "producer", "produces": { "iron": 20 },
+      "cost": 200, "upkeep": 4, "workers": 8,
+      "allowed_terrain": ["rock"], "placement_hint": "An Iron Mine must be built on grey hills",
+      "size": [2, 2], "height": 12, "color": "#5c5f66", "label": "Mine", "placement": "single", "sprite": "",
+      "description": "Mines 20 iron per month. Must be built on the grey hills."
+    },
+    {
+      "id": "smithy", "name": "Smithy", "type": "producer", "consumes": { "iron": 15 }, "produces": { "tools": 15 },
+      "cost": 180, "upkeep": 4, "workers": 6,
+      "size": [2, 2], "height": 18, "color": "#3e4a5c", "label": "Smithy", "placement": "single", "sprite": "",
+      "description": "Forges 15 iron into 15 tools per month. Tools sell well to traders."
+    },
+    {
+      "id": "trade_post", "name": "Trade Post", "type": "trade", "trade_capacity": 80,
+      "cost": 250, "upkeep": 5, "workers": 4,
+      "size": [2, 2], "height": 24, "color": "#7a4fa0", "label": "Trade", "placement": "single", "sprite": "",
+      "description": "Lets you import and export up to 80 goods per month. Set what to trade in the Stores & Trade panel."
     }
   ]
 }

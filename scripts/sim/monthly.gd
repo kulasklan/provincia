@@ -1,0 +1,237 @@
+extends RefCounted
+## The monthly rules, run in order: workforce -> production -> imports ->
+## supply houses -> exports -> house growth -> budget. `sim` is the CitySim node.
+
+
+static func empty_stats() -> Dictionary:
+	return {
+		"income": 0, "expense": 0, "tax": 0, "upkeep": 0, "trade_in": 0, "trade_out": 0,
+		"labor": 0, "jobs": 0, "unemployed": 0, "immigration_blocked": false,
+		"made": {}, "used": {}, "traded": {},
+	}
+
+
+static func run(sim) -> void:
+	var st := empty_stats()
+	for g in GameData.goods_order:
+		st["made"][g] = 0.0
+		st["used"][g] = 0.0
+		st["traded"][g] = 0.0
+	var houses := []
+	for b in sim.buildings.values():
+		if sim.type_of(b) == "house":
+			houses.append(b)
+	houses.sort_custom(func(a, c): return a["uid"] < c["uid"])
+
+	_workforce(sim, st)
+	var cap: Dictionary = sim.storage_capacity()
+	_production(sim, st, cap)
+	var trade_left := _trade_capacity(sim)
+	trade_left = _imports(sim, st, cap, trade_left)
+	_supply_houses(sim, st, houses)
+	_exports(sim, st, trade_left)
+	_grow_houses(sim, st, houses)
+	_budget(sim, st)
+	for g in GameData.goods_order:
+		sim.stock[g] = clampf(sim.stock[g], 0.0, cap[g])
+	sim.stats = st
+
+
+# ---------- workforce ----------
+
+## Residents provide workers. If there are more jobs than workers, every building
+## gets the same share of its workers.
+static func _workforce(sim, st: Dictionary) -> void:
+	var labor := int(sim.population * float(GameData.econ("worker_share", 0.4)))
+	var jobs := 0
+	for b in sim.buildings.values():
+		if b["connected"]:
+			jobs += sim.workers_of(b)
+	var fill := 0.0 if jobs == 0 else minf(1.0, float(labor) / jobs)
+	for b in sim.buildings.values():
+		b["staff"] = sim.workers_of(b) * fill if b["connected"] else 0.0
+	st["labor"] = labor
+	st["jobs"] = jobs
+	st["unemployed"] = maxi(0, labor - jobs)
+
+
+# ---------- production ----------
+
+static func _production(sim, st: Dictionary, cap: Dictionary) -> void:
+	var uids: Array = sim.buildings.keys()
+	uids.sort()   # oldest first: raw producers usually feed workshops built later
+	for u in uids:
+		var b: Dictionary = sim.buildings[u]
+		var def: Dictionary = sim.def_of(b)
+		if def.get("type", "") != "producer":
+			continue
+		var produces: Dictionary = def.get("produces", {})
+		var consumes: Dictionary = def.get("consumes", {})
+		var rate: float = sim.staff_ratio(b)
+		var status := "Working" if rate >= 0.999 else "Short of workers"
+		if not b["connected"]:
+			status = "No road access"
+		elif rate <= 0.0:
+			status = "No workers"
+		else:
+			for g in consumes:
+				var need := float(consumes[g])
+				var have: float = sim.stock.get(g, 0.0)
+				if need > 0.0 and have < need * rate:
+					rate = have / need
+					status = "Not enough %s" % GameData.good_name(g).to_lower()
+			for g in produces:
+				var amount := float(produces[g])
+				var space: float = cap.get(g, 0.0) - sim.stock.get(g, 0.0)
+				if amount > 0.0 and space < amount * rate:
+					rate = maxf(0.0, space / amount)
+					status = "Storage full - build a %s" % ("Granary" if g == "food" else "Warehouse")
+		if rate > 0.0:
+			for g in consumes:
+				var used := float(consumes[g]) * rate
+				sim.stock[g] -= used
+				st["used"][g] += used
+			for g in produces:
+				var made := float(produces[g]) * rate
+				sim.stock[g] += made
+				st["made"][g] += made
+		b["output"] = rate
+		b["status"] = status
+
+
+# ---------- trade ----------
+
+static func _trade_capacity(sim) -> float:
+	var total := 0.0
+	for b in sim.buildings.values():
+		if sim.type_of(b) == "trade":
+			total += float(sim.def_of(b).get("trade_capacity", 0)) * sim.staff_ratio(b)
+	return total
+
+
+## Import: buy until the store holds the "keep" amount.
+static func _imports(sim, st: Dictionary, cap: Dictionary, capacity: float) -> float:
+	for g in GameData.goods_order:
+		var t: Dictionary = sim.trade[g]
+		var price := float(GameData.goods[g].get("buy_price", 0))
+		if t["mode"] != "import" or price <= 0.0 or capacity < 1.0:
+			continue
+		var amount: float = minf(t["keep"] - sim.stock[g], cap[g] - sim.stock[g])
+		amount = floorf(minf(minf(amount, capacity), maxf(sim.funds, 0.0) / price))
+		if amount <= 0.0:
+			continue
+		sim.stock[g] += amount
+		sim.funds -= amount * price
+		st["trade_out"] += amount * price
+		st["traded"][g] += amount
+		capacity -= amount
+	return capacity
+
+
+## Export: sell everything above the "keep" amount.
+static func _exports(sim, st: Dictionary, capacity: float) -> void:
+	for g in GameData.goods_order:
+		var t: Dictionary = sim.trade[g]
+		var price := float(GameData.goods[g].get("sell_price", 0))
+		if t["mode"] != "export" or price <= 0.0 or capacity < 1.0:
+			continue
+		var amount := floorf(minf(sim.stock[g] - t["keep"], capacity))
+		if amount <= 0.0:
+			continue
+		sim.stock[g] -= amount
+		sim.funds += amount * price
+		st["trade_in"] += amount * price
+		st["traded"][g] -= amount
+		capacity -= amount
+
+
+# ---------- houses ----------
+
+## A house only consumes goods that its current or next tier needs.
+static func _house_wants(h: Dictionary, good: String) -> bool:
+	var tiers := GameData.housing_tiers
+	for i in [h["tier"], h["tier"] + 1]:
+		if i < tiers.size() and tiers[i].get("needs", []).has(good):
+			return true
+	return false
+
+
+static func _supply_houses(sim, st: Dictionary, houses: Array) -> void:
+	var water := {}
+	var access := {}   # house uid -> {good: true}
+	for b in sim.buildings.values():
+		var def: Dictionary = sim.def_of(b)
+		match def.get("service", ""):
+			"water":
+				water.merge(sim.houses_served_by(b))
+			"market":
+				for u in sim.houses_served_by(b):
+					if not access.has(u):
+						access[u] = {}
+					for g in def.get("distributes", []):
+						access[u][g] = true
+	for h in houses:
+		h["water"] = water.has(h["uid"])
+		var here: Dictionary = access.get(h["uid"], {})
+		for g in GameData.goods_order:
+			var per := float(GameData.goods[g].get("consumed_per_resident", 0))
+			if per <= 0.0:
+				continue
+			h[g] = false
+			if h["pop"] <= 0 or not here.has(g) or not _house_wants(h, g):
+				continue
+			var need: float = h["pop"] * per
+			if sim.stock[g] >= need:
+				sim.stock[g] -= need
+				st["used"][g] += need
+				h[g] = true
+
+
+static func _best_tier(h: Dictionary) -> int:
+	var tiers := GameData.housing_tiers
+	for i in range(tiers.size() - 1, -1, -1):
+		var ok := true
+		for need in tiers[i].get("needs", []):
+			if not h.get(need, false):
+				ok = false
+				break
+		if ok:
+			return i
+	return 0
+
+
+static func _grow_houses(sim, st: Dictionary, houses: Array) -> void:
+	var econ := GameData.economy
+	var labor: int = st["labor"]
+	st["immigration_blocked"] = sim.population >= int(econ.get("unemployment_grace_pop", 40)) \
+		and labor > 0 and float(st["unemployed"]) / labor > float(econ.get("max_unemployment", 0.35))
+	var total := 0
+	for h in houses:
+		var target := _best_tier(h)
+		if target > h["tier"]:
+			h["tier"] += 1          # grow one step per month
+		elif target < h["tier"]:
+			h["tier"] = target      # decline immediately
+		var cap: int = sim.house_capacity(h)
+		if not h["connected"]:
+			h["pop"] = maxi(0, h["pop"] - int(econ.get("emigration_per_month", 1)))
+		elif h["pop"] > cap:
+			h["pop"] = cap
+		elif h["pop"] < cap and not st["immigration_blocked"]:
+			h["pop"] = mini(cap, h["pop"] + int(econ.get("immigration_per_month", 2)))
+		total += h["pop"]
+	sim.population = total
+
+
+# ---------- budget ----------
+
+static func _budget(sim, st: Dictionary) -> void:
+	var tax: float = sim.population * float(GameData.econ("tax_per_resident", 0.4))
+	var upkeep := 0.0
+	for b in sim.buildings.values():
+		upkeep += float(sim.def_of(b).get("upkeep", 0))
+	sim.funds += tax - upkeep
+	st["tax"] = roundi(tax)
+	st["upkeep"] = roundi(upkeep)
+	st["income"] = roundi(tax + st["trade_in"])
+	st["expense"] = roundi(upkeep + st["trade_out"])
