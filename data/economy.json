@@ -2,7 +2,7 @@
   "default_map": "res://data/maps/sandbox.json",
   "start_funds": 1500,
   "seconds_per_month": 4.0,
-  "tax_per_resident": 0.4,
+  "tax_per_resident": 0.35,
   "immigration_per_month": 2,
   "emigration_per_month": 1,
   "demolish_cost": 5,

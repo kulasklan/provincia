@@ -85,7 +85,7 @@ func _build_ui() -> void:
 		if int(def.get("workers", 0)) > 0:
 			tip += "\nWorkers: %d" % int(def["workers"])
 		if def.get("upkeep", 0) > 0:
-			tip += "\nUpkeep: %d / month" % int(def["upkeep"])
+			tip += "\nUpkeep: %s / month" % str(def["upkeep"])
 		b.tooltip_text = tip
 		b.pressed.connect(func(): _select(id))
 		_tool_buttons[id] = b
@@ -238,7 +238,7 @@ func _on_hover(t: Vector2i) -> void:
 	if not b["connected"]:
 		lines.append("! Needs a road next to it")
 	if def.get("upkeep", 0) > 0:
-		lines.append("Upkeep: %d / month" % int(def["upkeep"]))
+		lines.append("Upkeep: %s / month" % str(def["upkeep"]))
 	_info.text = "\n".join(PackedStringArray(lines))
 
 

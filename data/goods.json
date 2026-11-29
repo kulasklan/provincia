@@ -1,9 +1,9 @@
 {
   "goods": [
-    { "id": "food", "name": "Wheat", "color": "#e0c341", "base_storage": 150, "consumed_per_resident": 0.5, "buy_price": 5, "sell_price": 2, "default_keep": 100 },
-    { "id": "clay", "name": "Clay", "color": "#a0522d", "base_storage": 40, "buy_price": 5, "sell_price": 2, "default_keep": 40 },
-    { "id": "pottery", "name": "Pottery", "color": "#d2691e", "base_storage": 40, "consumed_per_resident": 0.1, "buy_price": 16, "sell_price": 8, "default_keep": 40 },
-    { "id": "iron", "name": "Iron", "color": "#7d8590", "base_storage": 40, "buy_price": 12, "sell_price": 6, "default_keep": 0 },
-    { "id": "tools", "name": "Tools", "color": "#5a6f8a", "base_storage": 40, "buy_price": 28, "sell_price": 15, "default_keep": 0 }
+    { "id": "food", "name": "Wheat", "color": "#e0c341", "base_storage": 150, "consumed_per_resident": 0.5, "buy_price": 6, "sell_price": 2, "default_keep": 100 },
+    { "id": "clay", "name": "Clay", "color": "#a0522d", "base_storage": 40, "buy_price": 5, "sell_price": 1, "default_keep": 40 },
+    { "id": "pottery", "name": "Pottery", "color": "#d2691e", "base_storage": 40, "consumed_per_resident": 0.1, "buy_price": 16, "sell_price": 6, "default_keep": 40 },
+    { "id": "iron", "name": "Iron", "color": "#7d8590", "base_storage": 40, "buy_price": 12, "sell_price": 4, "default_keep": 0 },
+    { "id": "tools", "name": "Tools", "color": "#5a6f8a", "base_storage": 40, "buy_price": 28, "sell_price": 11, "default_keep": 0 }
   ]
 }
