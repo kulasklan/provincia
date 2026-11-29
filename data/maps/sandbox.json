@@ -3,8 +3,8 @@
   "description": "Free-build sandbox: a river plain with scattered woods.",
   "width": 48,
   "height": 48,
-  "start_funds": 4000,
-  "start_food": 100,
+  "start_funds":  1500,
+  "start_food":  50,
   "start_year": 112,
   "legend": ". grass, ~ river, T forest",
   "rows": [
