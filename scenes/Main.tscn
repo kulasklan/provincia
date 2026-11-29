@@ -1,0 +1,22 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/city_sim.gd" id="2_sim"]
+[ext_resource type="Script" path="res://scripts/city_view.gd" id="3_view"]
+[ext_resource type="Script" path="res://scripts/camera_controller.gd" id="4_cam"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="5_hud"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="CitySim" type="Node" parent="."]
+script = ExtResource("2_sim")
+
+[node name="CityView" type="Node2D" parent="."]
+script = ExtResource("3_view")
+
+[node name="Camera" type="Camera2D" parent="."]
+script = ExtResource("4_cam")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("5_hud")

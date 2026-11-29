@@ -1,0 +1,75 @@
+{
+  "buildings": [
+    {
+      "id": "road",
+      "name": "Road",
+      "type": "road",
+      "cost": 4,
+      "upkeep": 0,
+      "size": [1, 1],
+      "height": 0,
+      "color": "#b8a07a",
+      "placement": "line",
+      "sprite": "",
+      "description": "Connects buildings. Services reach houses only along roads."
+    },
+    {
+      "id": "house",
+      "name": "Housing Plot",
+      "type": "house",
+      "cost": 10,
+      "upkeep": 0,
+      "size": [1, 1],
+      "placement": "area",
+      "sprite": "",
+      "description": "Settlers move in if the plot touches a road. Grows bigger with water and food."
+    },
+    {
+      "id": "well",
+      "name": "Well",
+      "type": "service",
+      "service": "water",
+      "range": 8,
+      "cost": 40,
+      "upkeep": 1,
+      "size": [1, 1],
+      "height": 14,
+      "color": "#4a90d9",
+      "label": "Well",
+      "placement": "single",
+      "sprite": "",
+      "description": "Supplies water to houses within 8 road tiles."
+    },
+    {
+      "id": "farm",
+      "name": "Wheat Farm",
+      "type": "producer",
+      "produces": { "food": 40 },
+      "cost": 120,
+      "upkeep": 4,
+      "size": [3, 3],
+      "height": 4,
+      "color": "#d9c341",
+      "label": "Farm",
+      "placement": "single",
+      "sprite": "",
+      "description": "Grows 40 food per month into the city stores. Needs a road."
+    },
+    {
+      "id": "market",
+      "name": "Market",
+      "type": "service",
+      "service": "food",
+      "range": 10,
+      "cost": 80,
+      "upkeep": 3,
+      "size": [2, 2],
+      "height": 22,
+      "color": "#c0504d",
+      "label": "Market",
+      "placement": "single",
+      "sprite": "",
+      "description": "Hands out stored food to houses within 10 road tiles."
+    }
+  ]
+}

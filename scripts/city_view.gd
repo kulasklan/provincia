@@ -1,0 +1,265 @@
+extends Node2D
+## Draws the map and buildings as placeholder iso shapes, and handles build tools.
+## If a data entry has a valid `sprite` path, that texture is drawn instead of the shape.
+
+const Iso = preload("res://scripts/iso.gd")
+const BULLDOZE := "bulldoze"
+
+signal tool_changed(tool: String)
+signal hover_changed(tile: Vector2i)
+
+var sim
+var tool := ""
+var hover := Vector2i(-9999, -9999)
+var dragging := false
+var drag_start := Vector2i.ZERO
+var _textures := {}
+var _font: Font
+
+
+func _ready() -> void:
+	_font = ThemeDB.fallback_font
+
+
+func set_sim(s) -> void:
+	sim = s
+	sim.map_changed.connect(queue_redraw)
+
+
+func set_tool(t: String) -> void:
+	tool = t
+	dragging = false
+	tool_changed.emit(tool)
+	queue_redraw()
+
+
+func _process(_delta: float) -> void:
+	var t := Iso.world_to_tile(get_global_mouse_position())
+	if t != hover:
+		hover = t
+		hover_changed.emit(hover)
+		queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed and tool != "":
+				dragging = true
+				drag_start = hover
+				queue_redraw()
+			elif not event.pressed and dragging:
+				_apply()
+				dragging = false
+				queue_redraw()
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			if dragging:
+				dragging = false
+				queue_redraw()
+			else:
+				set_tool("")
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		set_tool("")
+
+
+# ---------- placement ----------
+
+func _tool_size() -> Vector2i:
+	return Vector2i.ONE if tool == BULLDOZE else sim.footprint(tool)
+
+
+## Anchor tiles the current tool would act on (single click, line, or area drag).
+func _placements() -> Array:
+	if tool == "":
+		return []
+	var mode: String = "area" if tool == BULLDOZE else GameData.buildings[tool].get("placement", "single")
+	var size := _tool_size()
+	var offset := Vector2i((size.x - 1) / 2, (size.y - 1) / 2)
+	if not dragging or mode == "single":
+		return [hover - offset]
+	var a := drag_start
+	var b := hover
+	var out := []
+	if mode == "line":
+		var p := a
+		out.append(p)
+		while p.x != b.x:
+			p.x += signi(b.x - a.x)
+			out.append(p)
+		while p.y != b.y:
+			p.y += signi(b.y - a.y)
+			out.append(p)
+	else:
+		for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1, size.y):
+			for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1, size.x):
+				out.append(Vector2i(x, y) - offset)
+	return out
+
+
+func _apply() -> void:
+	var first_error := ""
+	for p in _placements():
+		var err: String
+		if tool == BULLDOZE:
+			err = sim.demolish(p.x, p.y)
+			if err == "none":
+				err = ""
+		else:
+			err = sim.place(tool, p.x, p.y)
+		if err != "" and first_error == "":
+			first_error = err
+	if first_error != "":
+		sim.message.emit(first_error)
+
+
+# ---------- drawing ----------
+
+func _draw() -> void:
+	if sim == null or sim.width == 0:
+		return
+	_draw_terrain()
+	var flat := []
+	var boxes := []
+	for b in sim.buildings.values():
+		if _height_of(b) <= 0.0:
+			flat.append(b)
+		else:
+			boxes.append(b)
+	for b in flat:
+		_draw_building(b)
+	_draw_service_reach()
+	boxes.sort_custom(func(a, c): return a["x"] + a["w"] + a["y"] + a["h"] < c["x"] + c["w"] + c["y"] + c["h"])
+	for b in boxes:
+		_draw_building(b)
+	_draw_preview()
+
+
+func _draw_terrain() -> void:
+	for y in sim.height:
+		for x in sim.width:
+			var td: Dictionary = GameData.terrain[sim.terrain[sim.idx(x, y)]]
+			var pts := Iso.footprint(x, y, 1, 1)
+			var tex := _texture(td.get("sprite", ""))
+			if tex:
+				draw_texture(tex, pts[2] - Vector2(tex.get_width() / 2.0, tex.get_height()))
+				continue
+			var c: Color = td["_color"]
+			if (x + y) % 2 == 1:
+				c = c.darkened(0.05)
+			draw_colored_polygon(pts, c)
+			if td.get("decor", "") == "tree":
+				var base := Iso.tile_to_world(x, y)
+				draw_colored_polygon(PackedVector2Array([
+					base + Vector2(-9, 4), base + Vector2(9, 4), base + Vector2(0, -22)]), c.darkened(0.35))
+
+
+func _height_of(b: Dictionary) -> float:
+	var def: Dictionary = GameData.buildings[b["id"]]
+	if def.get("type", "") == "house":
+		return float(GameData.housing_tiers[b["tier"]].get("height", 10))
+	return float(def.get("height", 10))
+
+
+func _draw_building(b: Dictionary) -> void:
+	var def: Dictionary = GameData.buildings[b["id"]]
+	var is_house: bool = def.get("type", "") == "house"
+	var color: Color
+	var sprite: String
+	var label: String
+	if is_house:
+		var tier: Dictionary = GameData.housing_tiers[b["tier"]]
+		color = tier["_color"]
+		sprite = tier.get("sprite", "")
+		label = str(b["pop"]) if b["pop"] > 0 else ""
+		if b["pop"] == 0:
+			color = color.lerp(Color(0.6, 0.6, 0.6), 0.5)   # empty plot looks faded
+	else:
+		color = def["_color"]
+		sprite = def.get("sprite", "")
+		label = def.get("label", "")
+	var h := _height_of(b)
+	var pts := Iso.footprint(b["x"], b["y"], b["w"], b["h"])
+	var tex := _texture(sprite)
+	if tex:
+		draw_texture(tex, pts[2] - Vector2(tex.get_width() / 2.0, tex.get_height()))
+	else:
+		_draw_box(pts, h, color)
+	var top_center: Vector2 = (pts[0] + pts[2]) * 0.5 - Vector2(0, h)
+	if label != "":
+		_draw_text(top_center + Vector2(0, 4), label, 11, Color.WHITE)
+	if not b["connected"] and def.get("type", "") != "road":
+		draw_circle(top_center - Vector2(0, 10), 5, Color(0.9, 0.15, 0.1))   # "needs a road" marker
+
+
+func _draw_box(pts: PackedVector2Array, h: float, color: Color) -> void:
+	var up := Vector2(0, -h)
+	if h > 0.0:
+		draw_colored_polygon(PackedVector2Array([pts[3], pts[2], pts[2] + up, pts[3] + up]), color.darkened(0.35))
+		draw_colored_polygon(PackedVector2Array([pts[2], pts[1], pts[1] + up, pts[2] + up]), color.darkened(0.2))
+	var top := PackedVector2Array([pts[0] + up, pts[1] + up, pts[2] + up, pts[3] + up, pts[0] + up])
+	draw_colored_polygon(top.slice(0, 4), color)
+	draw_polyline(top, color.darkened(0.45), 1.0)
+
+
+## When hovering a well or market (no tool selected), show the roads it reaches.
+func _draw_service_reach() -> void:
+	if tool != "":
+		return
+	var u: int = sim.uid_at(hover)
+	if u == -1:
+		return
+	var b: Dictionary = sim.buildings[u]
+	if sim.type_of(b) != "service":
+		return
+	for r in sim.road_reach(b):
+		draw_colored_polygon(Iso.footprint(r.x, r.y, 1, 1), Color(1, 0.95, 0.3, 0.45))
+	for hu in sim.houses_served_by(b):
+		var hb: Dictionary = sim.buildings[hu]
+		draw_polyline(_closed(Iso.footprint(hb["x"], hb["y"], 1, 1)), Color(1, 0.95, 0.3), 2.0)
+
+
+func _draw_preview() -> void:
+	if not sim.in_bounds(hover.x, hover.y) and not dragging:
+		return
+	if tool == "":
+		draw_polyline(_closed(Iso.footprint(hover.x, hover.y, 1, 1)), Color(1, 1, 1, 0.7), 1.5)
+		return
+	var size := _tool_size()
+	var list := _placements()
+	var total := 0
+	var cost := 0 if tool == BULLDOZE else int(GameData.buildings[tool].get("cost", 0))
+	for p in list:
+		var ok: bool
+		if tool == BULLDOZE:
+			ok = sim.in_bounds(p.x, p.y) and (sim.uid_at(p) != -1 or sim.terrain_def(p).get("clearable", false))
+		else:
+			ok = sim.check_place(tool, p.x, p.y) == ""
+			if ok:
+				total += cost
+		var col := Color(0.3, 1, 0.4, 0.5) if ok else Color(1, 0.25, 0.2, 0.5)
+		if tool == BULLDOZE and ok:
+			col = Color(1, 0.55, 0.1, 0.55)
+		draw_colored_polygon(Iso.footprint(p.x, p.y, size.x, size.y), col)
+	if tool != BULLDOZE and total > 0:
+		_draw_text(Iso.tile_to_world(hover.x, hover.y) - Vector2(0, 30), "%d denarii" % total, 13, Color(1, 1, 0.7))
+
+
+func _draw_text(center: Vector2, text: String, font_size: int, color: Color) -> void:
+	var w := 120.0
+	var pos := center + Vector2(-w / 2.0, font_size * 0.35)
+	draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, w, font_size, 3, Color(0, 0, 0, 0.8))
+	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, w, font_size, color)
+
+
+func _closed(pts: PackedVector2Array) -> PackedVector2Array:
+	var c := pts.duplicate()
+	c.append(pts[0])
+	return c
+
+
+func _texture(path: String) -> Texture2D:
+	if path == "":
+		return null
+	if not _textures.has(path):
+		_textures[path] = load(path) if ResourceLoader.exists(path) else null
+	return _textures[path]

@@ -1,0 +1,11 @@
+{
+  "default_map": "res://data/maps/sandbox.json",
+  "start_funds": 3000,
+  "seconds_per_month": 4.0,
+  "tax_per_resident": 0.5,
+  "food_per_resident": 0.5,
+  "food_storage_max": 1000,
+  "immigration_per_month": 2,
+  "emigration_per_month": 1,
+  "demolish_cost": 2
+}

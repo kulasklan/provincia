@@ -1,0 +1,171 @@
+extends CanvasLayer
+## Top bar (budget, population, food, date, speed), build toolbar, tile info and messages.
+
+const HELP := "Left-click / drag: build    Right-click or Esc: cancel tool\nWASD / arrows / middle-drag: move    Wheel: zoom    Space: pause\nHover a Well or Market to see which houses it serves."
+
+var sim
+var view
+var _funds: Label
+var _pop: Label
+var _food: Label
+var _budget: Label
+var _date: Label
+var _info: Label
+var _msg: Label
+var _msg_time := 0.0
+var _tool_buttons := {}
+var _speed_buttons := {}
+
+
+func setup(s, v) -> void:
+	sim = s
+	view = v
+	_build_ui()
+	sim.stats_changed.connect(_refresh)
+	sim.message.connect(show_message)
+	view.tool_changed.connect(_on_tool_changed)
+	view.hover_changed.connect(_on_hover)
+	_refresh()
+
+
+func _process(delta: float) -> void:
+	if _msg_time > 0.0:
+		_msg_time -= delta
+		_msg.modulate.a = clampf(_msg_time, 0.0, 1.0)
+
+
+func show_message(text: String) -> void:
+	_msg.text = text
+	_msg_time = 3.0
+
+
+# ---------- layout ----------
+
+func _build_ui() -> void:
+	var top := PanelContainer.new()
+	add_child(top)
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	var tb := HBoxContainer.new()
+	tb.add_theme_constant_override("separation", 28)
+	top.add_child(tb)
+	_funds = _label(tb)
+	_pop = _label(tb)
+	_food = _label(tb)
+	_budget = _label(tb)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tb.add_child(spacer)
+	_date = _label(tb)
+	for s in [[0, "Pause"], [1, "1x"], [3, "3x"]]:
+		var sb := _button(tb, s[1])
+		sb.pressed.connect(func(): sim.set_speed(s[0]))
+		_speed_buttons[s[0]] = sb
+
+	var bottom := PanelContainer.new()
+	add_child(bottom)
+	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var bb := HBoxContainer.new()
+	bb.add_theme_constant_override("separation", 8)
+	bottom.add_child(bb)
+	for id in GameData.building_order:
+		var def: Dictionary = GameData.buildings[id]
+		if not def.get("buildable", true):
+			continue
+		var b := _button(bb, "%s (%d)" % [def["name"], int(def.get("cost", 0))])
+		b.tooltip_text = def.get("description", "")
+		b.pressed.connect(func(): _select(id))
+		_tool_buttons[id] = b
+	var bz := _button(bb, "Clear / Demolish")
+	bz.tooltip_text = "Remove buildings or clear forest. Drag to clear an area."
+	bz.pressed.connect(func(): _select(view.BULLDOZE))
+	_tool_buttons[view.BULLDOZE] = bz
+
+	var info_panel := PanelContainer.new()
+	info_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_panel.position = Vector2(8, 48)
+	add_child(info_panel)
+	_info = Label.new()
+	info_panel.add_child(_info)
+
+	_msg = Label.new()
+	add_child(_msg)
+	_msg.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_msg.offset_top = 90
+	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_msg.add_theme_font_size_override("font_size", 20)
+	_msg.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+	_msg.add_theme_constant_override("outline_size", 6)
+	_msg.add_theme_color_override("font_outline_color", Color.BLACK)
+	_msg.modulate.a = 0.0
+
+
+func _label(parent: Control) -> Label:
+	var l := Label.new()
+	parent.add_child(l)
+	return l
+
+
+func _button(parent: Control, text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE   # so Space doesn't press buttons
+	parent.add_child(b)
+	return b
+
+
+func _select(id: String) -> void:
+	view.set_tool("" if view.tool == id else id)
+
+
+func _on_tool_changed(t: String) -> void:
+	for id in _tool_buttons:
+		_tool_buttons[id].set_pressed_no_signal(id == t)
+
+
+# ---------- content ----------
+
+func _refresh() -> void:
+	_funds.text = "Denarii: %d" % int(sim.funds)
+	_funds.add_theme_color_override("font_color", Color(1, 0.4, 0.4) if sim.funds < 0 else Color(1, 0.9, 0.5))
+	_pop.text = "Population: %d" % sim.population
+	_food.text = "Food: %d  (+%d / -%d)" % [int(sim.food_stock), sim.last_food_made, sim.last_food_eaten]
+	_budget.text = "Last month: +%d / -%d" % [sim.last_income, sim.last_expense]
+	_date.text = sim.date_text()
+	for s in _speed_buttons:
+		_speed_buttons[s].set_pressed_no_signal(s == sim.speed)
+	_on_hover(view.hover)
+
+
+func _on_hover(t: Vector2i) -> void:
+	if not sim.in_bounds(t.x, t.y):
+		_info.text = HELP
+		return
+	var u: int = sim.uid_at(t)
+	if u == -1:
+		var td: Dictionary = sim.terrain_def(t)
+		var note := "can build" if td.get("buildable", true) else ("clear it first" if td.get("clearable", false) else "can't build")
+		_info.text = "%s  (%s)\n\n%s" % [td.get("name", "?"), note, HELP]
+		return
+	var b: Dictionary = sim.buildings[u]
+	var def: Dictionary = sim.def_of(b)
+	var lines := [def.get("name", "?")]
+	match def.get("type", ""):
+		"house":
+			var tier: Dictionary = GameData.housing_tiers[b["tier"]]
+			lines.append("%s - %d / %d residents" % [tier["name"], b["pop"], sim.house_capacity(b)])
+			lines.append("Water: %s    Food: %s" % ["yes" if b["water"] else "no", "yes" if b["food"] else "no"])
+			if b["tier"] + 1 < GameData.housing_tiers.size():
+				var nxt: Dictionary = GameData.housing_tiers[b["tier"] + 1]
+				lines.append("To become %s it needs: %s" % [nxt["name"], ", ".join(PackedStringArray(nxt.get("needs", [])))])
+		"producer":
+			var prod: Dictionary = def.get("produces", {})
+			lines.append("Produces %d food / month" % int(prod.get("food", 0)) if b["connected"] else "Idle - no road")
+		"service":
+			lines.append("Serves %d houses (range %d road tiles)" % [sim.houses_served_by(b).size(), int(def.get("range", 0))])
+	if not b["connected"]:
+		lines.append("! Needs a road next to it")
+	if def.get("upkeep", 0) > 0:
+		lines.append("Upkeep: %d / month" % int(def["upkeep"]))
+	_info.text = "\n".join(PackedStringArray(lines))

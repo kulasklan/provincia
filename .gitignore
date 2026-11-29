@@ -1,0 +1,7 @@
+# Godot cache
+.godot/
+/export/
+
+# Engine download (not part of the project)
+*.zip
+Godot_*.exe

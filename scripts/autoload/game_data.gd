@@ -1,0 +1,60 @@
+extends Node
+## Loads all game content (buildings, terrain, housing, economy) from res://data.
+## Logic code reads stats from here; nothing is hard-coded.
+
+var buildings := {}          # id -> definition
+var building_order := []     # ids in the order they appear in the JSON (toolbar order)
+var terrain := {}            # id -> definition
+var terrain_by_symbol := {}  # map symbol -> terrain id
+var housing_tiers := []      # index = tier level
+var economy := {}
+
+
+func _ready() -> void:
+	load_all()
+
+
+func load_all() -> void:
+	buildings.clear()
+	building_order.clear()
+	for e in _load_json("res://data/buildings.json").get("buildings", []):
+		e["_color"] = Color(e.get("color", "#ff00ff"))
+		buildings[e["id"]] = e
+		building_order.append(e["id"])
+
+	terrain.clear()
+	terrain_by_symbol.clear()
+	for e in _load_json("res://data/terrain.json").get("terrain", []):
+		e["_color"] = Color(e.get("color", "#ff00ff"))
+		terrain[e["id"]] = e
+		terrain_by_symbol[e["symbol"]] = e["id"]
+
+	housing_tiers = _load_json("res://data/housing.json").get("tiers", [])
+	for t in housing_tiers:
+		t["_color"] = Color(t.get("color", "#ff00ff"))
+
+	economy = _load_json("res://data/economy.json")
+
+
+func econ(key: String, default_value = 0):
+	return economy.get(key, default_value)
+
+
+func terrain_id_for_symbol(symbol: String) -> String:
+	return terrain_by_symbol.get(symbol, terrain_by_symbol.get(".", "grass"))
+
+
+func load_map(path: String) -> Dictionary:
+	return _load_json(path)
+
+
+func _load_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		push_error("Missing data file: " + path)
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	var parsed = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_error("Could not parse JSON: " + path)
+		return {}
+	return parsed

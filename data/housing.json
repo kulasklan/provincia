@@ -1,0 +1,7 @@
+{
+  "tiers": [
+    { "id": "tent", "name": "Tent", "capacity": 5, "needs": [], "height": 10, "color": "#d8c7a0", "sprite": "" },
+    { "id": "shack", "name": "Shack", "capacity": 10, "needs": ["water"], "height": 16, "color": "#b08a5a", "sprite": "" },
+    { "id": "cottage", "name": "Cottage", "capacity": 16, "needs": ["water", "food"], "height": 24, "color": "#c9733f", "sprite": "" }
+  ]
+}
