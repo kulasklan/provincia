@@ -1,0 +1,51 @@
+{
+  "id": "river_town",
+  "title": "The River Town",
+  "subtitle": "Scenario I - Year 112 AD",
+  "description": "Found the first settlement on a fertile river plain. Learn roads, housing, wells, farms, markets and pottery.",
+  "map": "res://data/maps/river_town.json",
+  "start_funds": 1500,
+  "start_goods": { "food": 80 },
+  "start_year": 112,
+  "time_limit_months": 72,
+  "win_mode": "reach",
+  "lose_if_debt_months": 6,
+  "allowed_buildings": ["road", "house", "well", "market", "farm", "granary", "clay_pit", "pottery_workshop", "warehouse"],
+  "goals": [
+    { "type": "population", "target": 200 },
+    { "type": "houses", "tier": 2, "target": 8 },
+    { "type": "stock", "good": "food", "target": 200 }
+  ],
+  "events": [
+    {
+      "month": 12, "type": "funds", "amount": 300,
+      "title": "A Modest Grant",
+      "text": [
+        "A courier arrives with a sealed purse and a note from an old friend in the treasury: \"Not much, but more than the Senate meant to give you. Spend it well.\"",
+        "300 denarii have been added to the treasury."
+      ]
+    }
+  ],
+  "story": {
+    "intro": [
+      "Journal of the Legatus, first day.",
+      "They called it a promotion. Governor of a province, they said, as if the word could hide the truth: a muddy plain, a slow brown river, and forty settlers who followed my wagons because they had nowhere better to go.",
+      "The man who arranged my appointment smiled when he shook my hand. He expects me to send letters begging for money within the year. I would rather eat river mud.",
+      "Lay roads first; nothing grows without them. Give the people water, then bread from the farms through a market. When a granary holds a surplus, they will believe this place can last.",
+      "Goals: reach 200 citizens, raise 8 houses to Cottage or better, and keep 200 wheat in store, all within six years. Do not let the treasury sit in debt for six months."
+    ],
+    "won": [
+      "Six winters ago this was a ford and a rumour. Today there are rooftops on both banks, smoke from the potters' kilns, and children who have never known hunger.",
+      "I sent no letters begging for money. I sent a single line instead: \"The River Town stands.\" Let them read it aloud in the Senate.",
+      "Word has come that the hills to the north hold iron. The work is only beginning."
+    ],
+    "lost": [
+      "The deadline has passed and the town is still more promise than place. A dispatch from Rome arrives, polite and cold, recalling me \"for consultation.\"",
+      "I know who wrote it. I will not give him the satisfaction twice. Try again, Legatus."
+    ],
+    "lose_debt": [
+      "The treasury has been empty for half a year. Workers have stopped coming, and the creditors in the capital have made sure the Senate knows it.",
+      "I am recalled in disgrace. Somewhere in Rome a rival is pouring himself a cup of good wine. Try again, Legatus."
+    ]
+  }
+}

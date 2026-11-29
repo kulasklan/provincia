@@ -27,13 +27,17 @@ static func run(sim) -> void:
 	var cap: Dictionary = sim.storage_capacity()
 	_production(sim, st, cap)
 	var trade_left := _trade_capacity(sim)
+	if sim.embargo_months > 0:   # scenario event: trade routes closed
+		trade_left = 0.0
+		sim.embargo_months -= 1
 	trade_left = _imports(sim, st, cap, trade_left)
 	_supply_houses(sim, st, houses)
 	_exports(sim, st, trade_left)
 	_grow_houses(sim, st, houses)
 	_budget(sim, st)
 	for g in GameData.goods_order:
-		sim.stock[g] = clampf(sim.stock[g], 0.0, cap[g])
+		# Stock above capacity (e.g. a scenario's starting supplies) is kept; it just can't grow.
+		sim.stock[g] = maxf(sim.stock[g], 0.0)
 	sim.stats = st
 
 

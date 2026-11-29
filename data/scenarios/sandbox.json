@@ -1,0 +1,17 @@
+{
+  "id": "sandbox",
+  "title": "Free Build",
+  "subtitle": "Sandbox",
+  "description": "No goals, no time limit. Build whatever you like on a river plain with woods and iron hills.",
+  "map": "res://data/maps/sandbox.json",
+  "start_funds": 1500,
+  "start_goods": { "food": 50 },
+  "start_year": 112,
+  "goals": [],
+  "story": {
+    "intro": [
+      "No senators, no deadlines, no quotas. Just a valley and your plans for it.",
+      "Build freely, Legatus."
+    ]
+  }
+}

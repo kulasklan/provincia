@@ -1,0 +1,11 @@
+{
+  "title": "Provincia",
+  "tagline": "A governor on the forgotten frontier",
+  "intro": "Year 112. Rome's old provinces grow fat on trade, but the frontier has been left to rot. A rival in the Senate has had you \"promoted\" out of the capital to a remote Balkan valley. He expects you to fail. Prove him wrong.",
+  "scenarios": [
+    "res://data/scenarios/river_town.json",
+    "res://data/scenarios/iron_road.json",
+    "res://data/scenarios/winter_border.json"
+  ],
+  "sandbox": "res://data/scenarios/sandbox.json"
+}

@@ -10,6 +10,13 @@ var housing_tiers := []      # index = tier level
 var goods := {}              # id -> definition (prices, storage, consumption)
 var goods_order := []
 var economy := {}
+var campaign := {}           # scenario list and campaign text (data/campaign.json)
+
+var progress_path := "user://progress.json"   # tests point this elsewhere
+
+# Set by the menu before switching to the game scene.
+var current_scenario_path := ""
+var load_on_start := false
 
 
 func _ready() -> void:
@@ -43,6 +50,27 @@ func load_all() -> void:
 		goods_order.append(g["id"])
 
 	economy = _load_json("res://data/economy.json")
+	campaign = _load_json("res://data/campaign.json")
+
+
+func load_json(path: String) -> Dictionary:
+	return _load_json(path)
+
+
+## Scenario ids the player has won, remembered between sessions.
+func completed_scenarios() -> Dictionary:
+	if not FileAccess.file_exists(progress_path):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.open(progress_path, FileAccess.READ).get_as_text())
+	return parsed.get("completed", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+
+
+func mark_completed(id: String) -> void:
+	var done := completed_scenarios()
+	done[id] = true
+	var f := FileAccess.open(progress_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"completed": done}, "\t"))
 
 
 func good_name(id: String) -> String:

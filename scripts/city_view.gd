@@ -137,13 +137,14 @@ func _draw() -> void:
 func _draw_terrain() -> void:
 	for y in sim.height:
 		for x in sim.width:
-			var td: Dictionary = GameData.terrain[sim.terrain[sim.idx(x, y)]]
+			var tid: String = sim.terrain[sim.idx(x, y)]
+			var td: Dictionary = GameData.terrain[tid]
 			var pts := Iso.footprint(x, y, 1, 1)
 			var tex := _texture(td.get("sprite", ""))
 			if tex:
 				draw_texture(tex, pts[2] - Vector2(tex.get_width() / 2.0, tex.get_height()))
 				continue
-			var c: Color = td["_color"]
+			var c: Color = sim.terrain_color(tid)
 			if (x + y) % 2 == 1:
 				c = c.darkened(0.05)
 			draw_colored_polygon(pts, c)

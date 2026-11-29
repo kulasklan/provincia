@@ -7,6 +7,6 @@
   "emigration_per_month": 1,
   "demolish_cost": 5,
   "worker_share": 0.4,
-  "max_unemployment": 0.35,
+  "max_unemployment": 0.45,
   "unemployment_grace_pop": 40
 }

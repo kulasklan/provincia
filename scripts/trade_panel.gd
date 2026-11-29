@@ -78,7 +78,11 @@ func refresh() -> void:
 	for b in sim.buildings.values():
 		if sim.type_of(b) == "trade":
 			has_post = true
-	if not has_post:
+	if not sim.is_allowed("trade_post"):
+		_summary.text = "There are no trade routes in this province yet."
+	elif sim.embargo_months > 0:
+		_summary.text = "Trade routes are closed for %d more months." % sim.embargo_months
+	elif not has_post:
 		_summary.text = "No Trade Post built - trading is off."
 	else:
 		_summary.text = "Last month: exports +%d denarii, imports -%d denarii" % [roundi(st.get("trade_in", 0)), roundi(st.get("trade_out", 0))]

@@ -6,6 +6,7 @@ const Monthly = preload("res://scripts/sim/monthly.gd")
 
 signal map_changed
 signal stats_changed
+signal month_ended
 signal message(text: String)
 
 const MONTHS := ["Ianuarius", "Februarius", "Martius", "Aprilis", "Maius", "Iunius",
@@ -31,8 +32,11 @@ var population := 0
 # Results of the last month, shown in the HUD.
 var stats := {}
 
+var allowed_buildings := []   # empty = everything may be built
+var terrain_colors := {}      # terrain id -> Color, per-map look (e.g. snow)
+var embargo_months := 0       # months left with trade routes closed
+
 var speed := 1          # 0 = paused
-var save_path := "user://provincia_save.json"   # tests point this elsewhere
 var _time_acc := 0.0
 
 
@@ -58,9 +62,27 @@ func setup(map_data: Dictionary) -> void:
 	buildings.clear()
 	next_uid = 1
 	population = 0
+	embargo_months = 0
+	allowed_buildings = map_data.get("allowed_buildings", [])
+	_set_terrain_colors(map_data.get("terrain_colors", {}))
 	stats = Monthly.empty_stats()
+	_time_acc = 0.0
 	map_changed.emit()
 	stats_changed.emit()
+
+
+func _set_terrain_colors(hex: Dictionary) -> void:
+	terrain_colors.clear()
+	for id in hex:
+		terrain_colors[id] = Color(hex[id])
+
+
+func terrain_color(id: String) -> Color:
+	return terrain_colors.get(id, GameData.terrain[id]["_color"])
+
+
+func is_allowed(id: String) -> bool:
+	return allowed_buildings.is_empty() or allowed_buildings.has(id)
 
 
 func _reset_goods(start_stock: Dictionary, saved_trade: Dictionary) -> void:
@@ -97,6 +119,7 @@ func monthly_tick() -> void:
 	if month >= 12:
 		month = 0
 		year += 1
+	month_ended.emit()
 	map_changed.emit()
 	stats_changed.emit()
 
@@ -182,6 +205,8 @@ func storage_capacity() -> Dictionary:
 ## Returns "" if the building can be placed, otherwise a reason.
 func check_place(id: String, x: int, y: int) -> String:
 	var def: Dictionary = GameData.buildings[id]
+	if not is_allowed(id):
+		return "Not available in this province"
 	var size := footprint(id)
 	var allowed: Array = def.get("allowed_terrain", [])
 	for ty in range(y, y + size.y):
@@ -338,33 +363,25 @@ func houses_served_by(b: Dictionary) -> Dictionary:
 
 # ---------- save / load ----------
 
-func save_game() -> String:
+## City state as plain data (file writing is done by save_system.gd).
+func to_dict() -> Dictionary:
 	var list := []
 	for b in buildings.values():
 		list.append(b.duplicate())
-	var data := {
+	var colors := {}
+	for id in terrain_colors:
+		colors[id] = "#" + terrain_colors[id].to_html(false)
+	return {
 		"version": SAVE_VERSION, "map_name": map_name, "width": width, "height": height,
 		"terrain": terrain, "buildings": list, "next_uid": next_uid,
 		"funds": funds, "stock": stock, "trade": trade, "month": month, "year": year,
-		"stats": stats,
+		"stats": stats, "allowed_buildings": allowed_buildings, "terrain_colors": colors,
+		"embargo_months": embargo_months,
 	}
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f == null:
-		return "Could not write the save file"
-	f.store_string(JSON.stringify(data, "\t"))
-	return ""
 
 
-func has_save() -> bool:
-	return FileAccess.file_exists(save_path)
-
-
-func load_game() -> String:
-	if not has_save():
-		return "No saved game yet"
-	var f := FileAccess.open(save_path, FileAccess.READ)
-	var data = JSON.parse_string(f.get_as_text())
-	if typeof(data) != TYPE_DICTIONARY or not data.has("terrain"):
+func from_dict(data: Dictionary) -> String:
+	if not data.has("terrain"):
 		return "Save file is damaged"
 	width = int(data["width"])
 	height = int(data["height"])
@@ -392,6 +409,9 @@ func load_game() -> String:
 	year = int(data.get("year", 112))
 	stats = Monthly.empty_stats()
 	stats.merge(data.get("stats", {}), true)
+	allowed_buildings = data.get("allowed_buildings", [])
+	_set_terrain_colors(data.get("terrain_colors", {}))
+	embargo_months = int(data.get("embargo_months", 0))
 	_refresh_connections()
 	population = 0
 	for b in buildings.values():

@@ -1,0 +1,100 @@
+{
+  "id": "winter_border",
+  "title": "Winter at the Border",
+  "subtitle": "Scenario III - Year 116 AD",
+  "description": "Survive four hard years on the frontier: closed passes, raids, fever and a hostile Senate. Find out who has been starving the province.",
+  "map": "res://data/maps/winter_border.json",
+  "start_funds": 2500,
+  "start_goods": { "food": 300, "pottery": 40 },
+  "start_year": 116,
+  "time_limit_months": 48,
+  "win_mode": "survive",
+  "lose_if_debt_months": 4,
+  "goals": [
+    { "type": "population", "target": 180 },
+    { "type": "stock", "good": "food", "target": 250 },
+    { "type": "funds", "target": 500 }
+  ],
+  "events": [
+    {
+      "month": 4,
+      "title": "A Letter from Aulus",
+      "text": [
+        "Aulus Pinarius writes again, in a hurry this time, the ink smudged.",
+        "\"The winter grain meant for your border was sold in the capital at three times its price. The order carried a senator's seal. I have kept a copy. If anything happens to me, look for it in the strongbox at the coast-road station.\"",
+        "Fill the granaries, Legatus. No one else will."
+      ]
+    },
+    {
+      "month": 8, "type": "embargo", "months": 10,
+      "title": "The Passes Close",
+      "text": [
+        "Snow has buried the mountain passes. No trader will reach us until the thaw.",
+        "Trade routes are closed for 10 months. You must live on what the valley grows."
+      ]
+    },
+    {
+      "month": 13, "type": "raid", "fraction": 0.4,
+      "title": "Raiders at the Stores",
+      "text": [
+        "Riders came out of the night from beyond the river, set fire to the store sheds and were gone before the watch could form up.",
+        "The raiders took or burned 40% of everything in the city stores."
+      ]
+    },
+    {
+      "month": 19, "type": "plague", "fraction": 0.25,
+      "title": "Fever in the Lower Town",
+      "text": [
+        "A fever has come with the thaw. The physicians burn herbs and boil the well water, but the sick houses fill faster than they empty.",
+        "A quarter of the population has died or fled."
+      ]
+    },
+    {
+      "month": 24,
+      "title": "The Strongbox",
+      "text": [
+        "Aulus is dead: an accident on the coast road, they say. But my men found the strongbox where he said it would be.",
+        "Inside: copies of grain orders, wagon manifests, and the seal of Senator Tiberius Opsius Naso, the same man who smiled as he sent me here. He has been selling the frontier's supplies and blaming the frontier for starving.",
+        "Proof is worth nothing if the province falls first. Hold on until spring of the fourth year."
+      ]
+    },
+    {
+      "month": 28, "type": "funds", "amount": -600,
+      "title": "The Senate's Audit",
+      "text": [
+        "An auditor arrives, sent by Naso's friends. He finds \"irregularities\" in every ledger and fines the province before he has even unpacked.",
+        "600 denarii have been taken from the treasury."
+      ]
+    },
+    {
+      "month": 36, "type": "raid", "fraction": 0.3, "goods": ["food"],
+      "title": "Hungry Neighbours",
+      "text": [
+        "Another hard winter beyond the river, and the raiders come for bread this time, not plunder.",
+        "30% of the wheat in store has been lost."
+      ]
+    }
+  ],
+  "story": {
+    "intro": [
+      "Journal of the Legatus, year five.",
+      "They have given me the border. Not a reward: a grave with a view. The supply wagons promised to this valley arrive half empty, or not at all, and the tribes beyond the river have learned that our granaries are easier to raid than to fill.",
+      "Snow will close the passes. Fever follows hunger. And somewhere in Rome a pen keeps signing away what is ours.",
+      "Build stores before you need them. Keep people fed and the treasury out of debt. Survive.",
+      "Goals: after 4 years, have at least 180 citizens, 250 wheat in store and 500 denarii in the treasury. Four months of debt means recall."
+    ],
+    "won": [
+      "Spring of the fourth year. The passes are open and the granaries are full. The border held.",
+      "I rode to the capital myself with the strongbox on my saddle. Senator Naso did not smile when the grain orders were read aloud in the Curia. He has left Rome \"for his health.\"",
+      "The frontier is no longer forgotten. And I, it seems, am no longer an exile. There are other provinces in need of a governor who does not give up."
+    ],
+    "lost": [
+      "The fourth spring comes to a half-empty valley. We lived, but too few of us, and too poor to count for anything in Rome.",
+      "The strongbox is still under my bed. Without a province behind me, no one will listen to what it says. Try again, Legatus."
+    ],
+    "lose_debt": [
+      "The auditor's report reached Rome before I could. \"Four months of debt. Gross mismanagement.\" Naso's friends made sure it was read aloud.",
+      "I am recalled. The strongbox goes with me, unopened by anyone who matters. Try again, Legatus."
+    ]
+  }
+}

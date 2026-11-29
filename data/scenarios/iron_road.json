@@ -1,0 +1,59 @@
+{
+  "id": "iron_road",
+  "title": "The Iron Road",
+  "subtitle": "Scenario II - Year 114 AD",
+  "description": "Open the iron mines in the hills, forge tools, and send them to the coast. Rome wants an export quota met.",
+  "map": "res://data/maps/iron_road.json",
+  "start_funds": 2000,
+  "start_goods": { "food": 100 },
+  "start_year": 114,
+  "time_limit_months": 120,
+  "win_mode": "reach",
+  "lose_if_debt_months": 6,
+  "goals": [
+    { "type": "population", "target": 300 },
+    { "type": "exported", "good": "tools", "target": 300 },
+    { "type": "funds", "target": 3000 }
+  ],
+  "events": [
+    {
+      "month": 18,
+      "title": "A Letter from the Quartermaster",
+      "text": [
+        "From Aulus Pinarius, quartermaster of the northern roads, to the Legatus. Greetings.",
+        "Your tools are good, better than what reaches us from the old provinces. But I must warn you: three of our supply wagons bound for your valley were \"redirected\" last month on the orders of a senator's clerk. I could not learn which senator.",
+        "Keep your own stores full. Trust the road you build yourself."
+      ]
+    },
+    {
+      "month": 40, "type": "embargo", "months": 4,
+      "title": "Bridge Washed Out",
+      "text": [
+        "Spring floods have taken the bridge on the coast road. No traders will reach the valley for four months.",
+        "Trade routes are closed for 4 months. Store what you make."
+      ]
+    }
+  ],
+  "story": {
+    "intro": [
+      "Journal of the Legatus, year three.",
+      "The River Town fed itself, and that was enough to embarrass my enemies for a season. Now they have set a new trap dressed as an honour: Rome demands that this province pay its way in iron.",
+      "There is ore in the grey hills to the north-west, and a river that runs to the coast in the east. Mines on the hills, smithies in the valley, a trade post to load the barges. That is the road.",
+      "Remember that every mine needs hands, and every hand needs bread. A forge with no workers is just a cold stone house.",
+      "Goals: reach 300 citizens, export 300 tools, and hold 3,000 denarii, all within ten years. Do not stay in debt for six months."
+    ],
+    "won": [
+      "The barges leave the valley low in the water, heavy with tools stamped with the mark of our smithies. Merchants on the coast have started asking for us by name.",
+      "The Senate has read my reports, and this time it has to applaud. My rival applauded loudest of all. I watched his hands.",
+      "There are rumours of trouble on the border to the north, and of supplies that never arrive. Winter is coming."
+    ],
+    "lost": [
+      "The quota is unmet. The forges smoke, but not enough; the barges sail, but half empty.",
+      "A new governor is being chosen in Rome, a man who owes his post to my rival. I will not hand him my valley. Try again, Legatus."
+    ],
+    "lose_debt": [
+      "The mines have eaten the treasury. Six months of debt, and the smiths have put down their hammers.",
+      "My recall order arrived on the same barge that should have carried our tools. Try again, Legatus."
+    ]
+  }
+}
