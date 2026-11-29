@@ -333,5 +333,88 @@ func _best_tier(h: Dictionary) -> int:
 	return 0
 
 
+# ---------- save / load ----------
+
+var save_path := "user://provincia_save.json"   # tests point this elsewhere
+const SAVE_VERSION := 1
+
+
+func save_game() -> String:
+	var list := []
+	for b in buildings.values():
+		var copy: Dictionary = b.duplicate()
+		list.append(copy)
+	var data := {
+		"version": SAVE_VERSION, "map_name": map_name, "width": width, "height": height,
+		"terrain": terrain, "buildings": list, "next_uid": next_uid,
+		"funds": funds, "food_stock": food_stock, "month": month, "year": year,
+		"last_income": last_income, "last_expense": last_expense,
+		"last_food_made": last_food_made, "last_food_eaten": last_food_eaten,
+	}
+	_extra_save(data)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	if f == null:
+		return "Could not write the save file"
+	f.store_string(JSON.stringify(data, "\t"))
+	return ""
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(save_path)
+
+
+func load_game() -> String:
+	if not has_save():
+		return "No saved game yet"
+	var f := FileAccess.open(save_path, FileAccess.READ)
+	var data = JSON.parse_string(f.get_as_text())
+	if typeof(data) != TYPE_DICTIONARY or not data.has("terrain"):
+		return "Save file is damaged"
+	width = int(data["width"])
+	height = int(data["height"])
+	map_name = data.get("map_name", "Map")
+	terrain = data["terrain"]
+	owner_uid.resize(width * height)
+	owner_uid.fill(-1)
+	buildings.clear()
+	for b in data["buildings"]:
+		if not GameData.buildings.has(b.get("id", "")):
+			continue   # building type no longer exists in data files
+		for k in ["uid", "x", "y", "w", "h", "pop", "tier"]:
+			b[k] = int(b.get(k, 0))
+		b["tier"] = clampi(b["tier"], 0, GameData.housing_tiers.size() - 1)
+		buildings[b["uid"]] = b
+		for ty in range(b["y"], b["y"] + b["h"]):
+			for tx in range(b["x"], b["x"] + b["w"]):
+				owner_uid[idx(tx, ty)] = b["uid"]
+	next_uid = int(data.get("next_uid", buildings.size() + 1))
+	funds = float(data.get("funds", 0))
+	food_stock = float(data.get("food_stock", 0))
+	month = int(data.get("month", 0))
+	year = int(data.get("year", 112))
+	last_income = int(data.get("last_income", 0))
+	last_expense = int(data.get("last_expense", 0))
+	last_food_made = int(data.get("last_food_made", 0))
+	last_food_eaten = int(data.get("last_food_eaten", 0))
+	_extra_load(data)
+	_refresh_connections()
+	population = 0
+	for b in buildings.values():
+		population += b["pop"]
+	_time_acc = 0.0
+	map_changed.emit()
+	stats_changed.emit()
+	return ""
+
+
+## Hooks for systems added later (goods, trade) to store their own state.
+func _extra_save(_data: Dictionary) -> void:
+	pass
+
+
+func _extra_load(_data: Dictionary) -> void:
+	pass
+
+
 func date_text() -> String:
 	return "%s, %d AD" % [MONTHS[month], year]

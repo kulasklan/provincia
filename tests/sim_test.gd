@@ -8,6 +8,7 @@ func _initialize() -> void:
 	await process_frame
 	var sim = scene.get_node("CitySim")
 	sim.set_speed(0)
+	sim.save_path = "user://test_save.json"
 	var fails := 0
 	# Road along y = 20 from x = 10..20, houses above it, well and market below, farm further down.
 	for x in range(10, 21):
@@ -28,7 +29,18 @@ func _initialize() -> void:
 	fails += _check(h["tier"] == 2, "house reached top tier")
 	fails += _check(sim.population == 6 * 16, "population full")
 	fails += _check(sim.funds > start_funds, "taxes exceed upkeep")
+	# Save, change things, load: state must come back.
+	var saved_pop: int = sim.population
+	var saved_funds: float = sim.funds
+	var saved_count: int = sim.buildings.size()
+	fails += _check(sim.save_game() == "", "save")
 	fails += _check(sim.demolish(19, 22) == "", "demolish farm")
+	fails += _check(sim.load_game() == "", "load")
+	fails += _check(sim.buildings.size() == saved_count, "buildings restored")
+	fails += _check(sim.population == saved_pop and is_equal_approx(sim.funds, saved_funds), "pop/funds restored")
+	fails += _check(sim.uid_at(Vector2i(19, 22)) != -1, "farm back after load")
+	sim.monthly_tick()
+	fails += _check(sim.population == saved_pop, "sim keeps running after load")
 	print("RESULT: %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])
 	quit(fails)
 

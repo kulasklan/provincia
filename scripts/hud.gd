@@ -60,6 +60,10 @@ func _build_ui() -> void:
 		var sb := _button(tb, s[1])
 		sb.pressed.connect(func(): sim.set_speed(s[0]))
 		_speed_buttons[s[0]] = sb
+	var save_b := _button(tb, "Save", false)
+	save_b.pressed.connect(func(): _report(sim.save_game(), "Game saved"))
+	var load_b := _button(tb, "Load", false)
+	load_b.pressed.connect(func(): _report(sim.load_game(), "Game loaded"))
 
 	var bottom := PanelContainer.new()
 	add_child(bottom)
@@ -106,10 +110,14 @@ func _label(parent: Control) -> Label:
 	return l
 
 
-func _button(parent: Control, text: String) -> Button:
+func _report(error: String, ok_text: String) -> void:
+	show_message(ok_text if error == "" else error)
+
+
+func _button(parent: Control, text: String, toggle := true) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.toggle_mode = true
+	b.toggle_mode = toggle
 	b.focus_mode = Control.FOCUS_NONE   # so Space doesn't press buttons
 	parent.add_child(b)
 	return b
