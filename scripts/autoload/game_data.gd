@@ -12,6 +12,8 @@ var goods_order := []
 var economy := {}
 var campaign := {}           # scenario list and campaign text (data/campaign.json)
 var advisor := {}            # alert priorities and limits (data/advisor.json)
+var seasons := {}            # seasons, map tints, harvest curves (data/seasons.json)
+var river := {}              # yearly river events (data/river.json)
 
 var progress_path := "user://progress.json"   # tests point this elsewhere
 
@@ -53,6 +55,14 @@ func load_all() -> void:
 	economy = _load_json("res://data/economy.json")
 	campaign = _load_json("res://data/campaign.json")
 	advisor = _load_json("res://data/advisor.json")
+	seasons = _load_json("res://data/seasons.json")
+	for s in seasons.get("seasons", []):
+		s["_tint"] = Color(s.get("tint", "#ffffff"))
+		var months := []
+		for m in s.get("months", []):
+			months.append(int(m))   # JSON numbers are floats
+		s["months"] = months
+	river = _load_json("res://data/river.json")
 
 
 func load_json(path: String) -> Dictionary:
@@ -73,6 +83,10 @@ func mark_completed(id: String) -> void:
 	var f := FileAccess.open(progress_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"completed": done}, "\t"))
+
+
+func month_name(i: int) -> String:
+	return preload("res://scripts/city_sim.gd").MONTHS[posmod(i, 12)]
 
 
 func good_name(id: String) -> String:

@@ -1,0 +1,46 @@
+{
+  "water_terrain": "water",
+  "flood_zone_distance": 2,
+  "fertile_distance": 3,
+  "event_month": 3,
+  "warning_months_ahead": 3,
+  "events": [
+    {
+      "id": "calm", "weight": 40, "name": "Calm year"
+    },
+    {
+      "id": "good_flood", "weight": 25, "name": "Good flood",
+      "harvest_bonus": 0.5, "duration_months": 12,
+      "alert": "Good flood expected in spring: farms near the river will harvest more",
+      "warning": [
+        "The river priests have read the snow on the mountains: a gentle spring flood is coming.",
+        "When the water goes down it will leave rich black mud behind. Farms within 3 tiles of the river will harvest 50% more for a year."
+      ],
+      "happened": "The river rose gently and fell back, leaving rich mud behind. Farms near the river will harvest 50% more this year."
+    },
+    {
+      "id": "bad_flood", "weight": 20, "name": "Great flood",
+      "destroy_chance": 0.35,
+      "alert": "Great flood expected in spring: %d buildings stand in the flood zone",
+      "warning": [
+        "The mountain snow is deep and the river is already restless. The old boatmen say a great flood will come in spring.",
+        "Buildings within 2 tiles of the river (shown in blue while you build) may be swept away. Roads will survive.",
+        "Move what you can, and think twice before building by the water this season."
+      ],
+      "happened": [
+        "The river broke its banks in the night. By morning half the lower town stood in brown water.",
+        "When the flood went down, these were gone:"
+      ]
+    },
+    {
+      "id": "drought", "weight": 15, "name": "Drought",
+      "harvest_mult": 0.6, "duration_months": 12,
+      "alert": "Drought expected: harvests will be 40% smaller this year",
+      "warning": [
+        "There was little snow in the mountains this winter. The river runs low and the wells taste of mud.",
+        "A drought is coming: every farm will harvest 40% less for a year. Fill the granaries now, or plan to buy wheat."
+      ],
+      "happened": "The drought has come. The fields crack in the sun; harvests will be 40% smaller this year."
+    }
+  ]
+}

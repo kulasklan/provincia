@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Seasons = preload("res://scripts/sim/seasons.gd")
 ## The monthly rules, run in order: workforce -> production -> imports ->
 ## supply houses -> exports -> house growth -> budget. `sim` is the CitySim node.
 
@@ -92,6 +94,7 @@ static func _production(sim, st: Dictionary, cap: Dictionary) -> void:
 		var produces: Dictionary = def.get("produces", {})
 		var consumes: Dictionary = def.get("consumes", {})
 		var rate: float = sim.staff_ratio(b)
+		var mult: float = Seasons.output_mult(sim, b, sim.month)   # harvest season, flood, drought
 		var short := roundi(sim.workers_of(b) - float(b.get("staff", 0.0)))
 		var status := "Working" if rate >= 0.999 else "Short %d workers" % short
 		if not b["connected"]:
@@ -107,7 +110,7 @@ static func _production(sim, st: Dictionary, cap: Dictionary) -> void:
 					var gname := GameData.good_name(g).to_lower()
 					status = ("Idle: no %s in storage" % gname) if rate <= 0.0 else ("Slowed: not enough %s" % gname)
 			for g in produces:
-				var amount := float(produces[g])
+				var amount := float(produces[g]) * mult
 				var space: float = cap.get(g, 0.0) - sim.stock.get(g, 0.0)
 				if amount > 0.0 and space < amount * rate:
 					rate = maxf(0.0, space / amount)
@@ -119,11 +122,14 @@ static func _production(sim, st: Dictionary, cap: Dictionary) -> void:
 				st["used"][g] += used
 				_add2(st["used_by"], g, b["id"], used)
 			for g in produces:
-				var made := float(produces[g]) * rate
+				var made := float(produces[g]) * mult * rate
 				sim.stock[g] += made
 				st["made"][g] += made
 				_add2(st["made_by"], g, b["id"], made)
-		b["output"] = rate
+		if b["connected"] and rate > 0.0 and mult <= 0.001 and status.begins_with("Working"):
+			status = "Working - nothing to harvest this month"
+		b["output"] = rate * mult
+		b["season_mult"] = mult
 		b["status"] = status
 
 
@@ -205,8 +211,10 @@ static func _supply_houses(sim, st: Dictionary, houses: Array) -> void:
 		var here: Dictionary = access.get(h["uid"], {})
 		h["market"] = here.keys()   # goods a market can bring here (for the advisor)
 		for g in GameData.goods_order:
-			var per := float(GameData.goods[g].get("consumed_per_resident", 0))
+			var per: float = Seasons.per_resident(g, sim.month)
 			if per <= 0.0:
+				if Seasons.is_seasonal(g):
+					h[g] = true   # not needed in this season (e.g. firewood in summer)
 				continue
 			h[g] = false
 			if h["pop"] <= 0 or not here.has(g) or not _house_wants(h, g):

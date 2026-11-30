@@ -3,11 +3,13 @@ extends Node
 ## service coverage, save/load. The monthly rules live in sim/monthly.gd.
 
 const Monthly = preload("res://scripts/sim/monthly.gd")
+const Seasons = preload("res://scripts/sim/seasons.gd")
 
 signal map_changed
 signal stats_changed
 signal month_ended
 signal message(text: String)
+signal story(title: String, paragraphs: Array)   # river warnings, floods
 
 const MONTHS := ["Ianuarius", "Februarius", "Martius", "Aprilis", "Maius", "Iunius",
 	"Iulius", "Augustus", "September", "October", "November", "December"]
@@ -36,6 +38,12 @@ var allowed_buildings := []   # empty = everything may be built
 var terrain_colors := {}      # terrain id -> Color, per-map look (e.g. snow)
 var embargo_months := 0       # months left with trade routes closed
 
+# River (see sim/seasons.gd and data/river.json)
+var river_forecast := ""      # event announced for this spring ("" = none pending)
+var river_effect := {}        # {"id", "months_left"}: good flood or drought in effect
+var river_schedule := {}      # scenario-fixed events: {"113": "good_flood"}
+var water_dist := PackedInt32Array()   # per tile: road-free distance to the river (0 = water)
+
 var speed := 1          # 0 = paused
 var _time_acc := 0.0
 
@@ -63,6 +71,10 @@ func setup(map_data: Dictionary) -> void:
 	next_uid = 1
 	population = 0
 	embargo_months = 0
+	river_forecast = ""
+	river_effect = {}
+	river_schedule = map_data.get("river_schedule", {})
+	_compute_water_dist()
 	allowed_buildings = map_data.get("allowed_buildings", [])
 	_set_terrain_colors(map_data.get("terrain_colors", {}))
 	stats = Monthly.empty_stats()
@@ -119,9 +131,60 @@ func monthly_tick() -> void:
 	if month >= 12:
 		month = 0
 		year += 1
+	var popups: Array = Seasons.after_month(self)
 	month_ended.emit()
 	map_changed.emit()
 	stats_changed.emit()
+	for p in popups:
+		story.emit(p[0], p[1])
+
+
+# ---------- river ----------
+
+func _compute_water_dist() -> void:
+	var water_id: String = GameData.river.get("water_terrain", "water")
+	water_dist.resize(width * height)
+	water_dist.fill(9999)
+	var queue := []
+	for y in height:
+		for x in width:
+			if terrain[idx(x, y)] == water_id:
+				water_dist[idx(x, y)] = 0
+				queue.append(Vector2i(x, y))
+	var head := 0
+	while head < queue.size():
+		var cur: Vector2i = queue[head]
+		head += 1
+		var d := water_dist[idx(cur.x, cur.y)]
+		if d >= 8:
+			continue
+		for dir in DIRS:
+			var n: Vector2i = cur + dir
+			if in_bounds(n.x, n.y) and water_dist[idx(n.x, n.y)] > d + 1:
+				water_dist[idx(n.x, n.y)] = d + 1
+				queue.append(n)
+
+
+func tile_water_dist(t: Vector2i) -> int:
+	return water_dist[idx(t.x, t.y)] if in_bounds(t.x, t.y) else 9999
+
+
+func tile_in_flood_zone(t: Vector2i) -> bool:
+	var d := tile_water_dist(t)
+	return d > 0 and d <= int(GameData.river.get("flood_zone_distance", 2))
+
+
+## True if any tile of the building is within `dist` tiles of the river.
+func near_water(b: Dictionary, dist: int) -> bool:
+	for ty in range(b["y"], b["y"] + b["h"]):
+		for tx in range(b["x"], b["x"] + b["w"]):
+			if tile_water_dist(Vector2i(tx, ty)) <= dist:
+				return true
+	return false
+
+
+func in_flood_zone(b: Dictionary) -> bool:
+	return near_water(b, int(GameData.river.get("flood_zone_distance", 2)))
 
 
 func set_trade(good: String, mode: String, keep: int) -> void:
@@ -276,15 +339,22 @@ func demolish(x: int, y: int) -> String:
 		if funds < cost:
 			return "Not enough denarii"
 		funds -= cost
-		var b: Dictionary = buildings[u]
-		for ty in range(b["y"], b["y"] + b["h"]):
-			for tx in range(b["x"], b["x"] + b["w"]):
-				owner_uid[idx(tx, ty)] = -1
-		buildings.erase(u)
-		_refresh_connections()
+		remove_building(u)
 	map_changed.emit()
 	stats_changed.emit()
 	return ""
+
+
+## Removes a building without cost (demolish, floods).
+func remove_building(u: int) -> void:
+	if not buildings.has(u):
+		return
+	var b: Dictionary = buildings[u]
+	for ty in range(b["y"], b["y"] + b["h"]):
+		for tx in range(b["x"], b["x"] + b["w"]):
+			owner_uid[idx(tx, ty)] = -1
+	buildings.erase(u)
+	_refresh_connections()
 
 
 # ---------- roads & coverage ----------
@@ -405,6 +475,7 @@ func to_dict() -> Dictionary:
 		"funds": funds, "stock": stock, "trade": trade, "month": month, "year": year,
 		"stats": stats, "allowed_buildings": allowed_buildings, "terrain_colors": colors,
 		"embargo_months": embargo_months,
+		"river_forecast": river_forecast, "river_effect": river_effect, "river_schedule": river_schedule,
 	}
 
 
@@ -440,6 +511,10 @@ func from_dict(data: Dictionary) -> String:
 	allowed_buildings = data.get("allowed_buildings", [])
 	_set_terrain_colors(data.get("terrain_colors", {}))
 	embargo_months = int(data.get("embargo_months", 0))
+	river_forecast = data.get("river_forecast", "")
+	river_effect = data.get("river_effect", {})
+	river_schedule = data.get("river_schedule", {})
+	_compute_water_dist()
 	_refresh_connections()
 	population = 0
 	for b in buildings.values():
@@ -451,4 +526,4 @@ func from_dict(data: Dictionary) -> String:
 
 
 func date_text() -> String:
-	return "%s, %d AD" % [MONTHS[month], year]
+	return "%s, %d AD  -  %s" % [MONTHS[month], year, Seasons.season_name(month)]

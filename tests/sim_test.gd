@@ -28,6 +28,7 @@ func _initialize() -> void:
 	test_winter_events()
 	test_scenario_save_load()
 	test_advisor()
+	test_seasons_and_river()
 	# Exercise the HUD text for every building and the trade window (catches UI script errors).
 	var hud = scene.get_node("HUD")
 	for b in sim.buildings.values():
@@ -45,6 +46,13 @@ func _fresh(funds: float) -> void:
 	for y in range(15, 27):          # make the test area plain grass
 		for x in range(8, 31):
 			sim.terrain[sim.idx(x, y)] = "grass"
+	sim._compute_water_dist()
+
+
+func _forest(x: int, y: int) -> void:
+	for dy in 2:
+		for dx in 2:
+			sim.terrain[sim.idx(x + dx, y + dy)] = "forest"
 
 
 func _ticks(n: int) -> void:
@@ -63,13 +71,16 @@ func test_basic_town() -> void:
 	check(sim.place("farm", 17, 21) != "", "farm overlapping market is rejected")
 	check(sim.place("farm", 18, 21) == "", "farm")
 	check(sim.place("house", 11, 19) != "", "occupied tile rejected")
+	_forest(16, 18)
+	check(sim.place("woodcutter", 16, 18) == "", "woodcutter on forest")
+	check(sim.place("granary", 19, 18) == "", "granary")
 	_ticks(24)
 	var h: Dictionary = sim.buildings[sim.uid_at(Vector2i(10, 19))]
 	print("Basic town after 24 months: pop=%d funds=%d wheat=%d tier=%d jobs=%d workers=%d" % [
 		sim.population, sim.funds, sim.stock["food"], h["tier"], sim.stats["jobs"], sim.stats["labor"]])
 	check(h["tier"] == 2, "house reached Cottage")
 	check(sim.population >= 40, "town grew")
-	check(sim.stats["jobs"] == 12, "jobs = farm 8 + market 4")
+	check(sim.stats["jobs"] == 18, "jobs = farm 8 + market 4 + woodcutter 4 + granary 2")
 
 
 func test_industry_and_trade() -> void:
@@ -79,6 +90,9 @@ func test_industry_and_trade() -> void:
 			sim.terrain[sim.idx(x, y)] = "rock"
 	sim.terrain[sim.idx(26, 23)] = "water"
 	sim.terrain[sim.idx(27, 23)] = "water"
+	sim._compute_water_dist()
+	_forest(16, 18)
+	check(sim.place("woodcutter", 16, 18) == "", "woodcutter")
 	for x in range(10, 30):
 		check(sim.place("road", x, 20) == "", "road %d" % x)
 	for x in range(10, 16):
@@ -108,7 +122,7 @@ func test_industry_and_trade() -> void:
 	var st: Dictionary = sim.stats
 	print("Industry town after 36 months: pop=%d funds=%d jobs=%d workers=%d unemployed=%d blocked=%s" % [
 		sim.population, sim.funds, st["jobs"], st["labor"], st["unemployed"], st["immigration_blocked"]])
-	check(st["jobs"] == 48, "jobs counted (48)")
+	check(st["jobs"] == 52, "jobs counted (52)")
 	check(st["made"]["pottery"] > 0, "potter makes pottery from clay")
 	check(st["made"]["iron"] > 0, "mine makes iron")
 	check(st["traded"]["iron"] < 0 and st["trade_in"] > 0, "iron exported for money")
@@ -220,6 +234,82 @@ func test_advisor() -> void:
 	check(alerts.size() >= 2 and alerts.size() <= 5, "3-5 alerts at most")
 	check(" | ".join(texts).contains("Granary has no road access"), "no-road alert")
 	check(" | ".join(texts).contains("Potter - idle: no clay"), "idle workshop alert")
+
+
+func test_seasons_and_river() -> void:
+	var Seasons = load("res://scripts/sim/seasons.gd")
+	_fresh(20000)
+	check(Seasons.season_name(0) == "Winter" and Seasons.season_name(6) == "Summer", "season names")
+	check(sim.date_text().ends_with("Winter"), "date shows season")
+	# Harvest curve: nothing in winter, peak in autumn; same total per year.
+	var fake := {"id": "farm", "x": 10, "y": 10, "w": 3, "h": 3, "connected": true}
+	check(Seasons.output_mult(sim, fake, 0) == 0.0, "no harvest in Ianuarius")
+	check(Seasons.output_mult(sim, fake, 8) > 2.0, "big harvest in September")
+	var total := 0.0
+	for m in 12:
+		total += Seasons.output_mult(sim, fake, m)
+	check(is_equal_approx(total, 12.0), "yearly harvest unchanged (%.2f)" % total)
+	# Firewood demand by season.
+	check(Seasons.per_resident("firewood", 0) > Seasons.per_resident("firewood", 3), "more firewood in winter")
+	check(Seasons.per_resident("firewood", 6) == 0.0, "no firewood in summer")
+
+	# River: find buildable tiles in the flood zone and fill them with houses.
+	var zone_tiles := []
+	for y in sim.height:
+		for x in sim.width:
+			if sim.tile_in_flood_zone(Vector2i(x, y)) and sim.check_place("house", x, y) == "":
+				zone_tiles.append(Vector2i(x, y))
+	check(zone_tiles.size() > 20, "sandbox has a flood zone")
+	for t in zone_tiles.slice(0, 20):
+		sim.place("house", t.x, t.y)
+	var before: int = sim.buildings.size()
+	var popups := []
+	var on_story := func(title, _p): popups.append(title)
+	sim.story.connect(on_story)
+	sim.river_schedule = {str(sim.year + 1): "bad_flood"}
+	_ticks(12)   # December -> Ianuarius: the warning
+	check(sim.river_forecast == "bad_flood", "flood announced one season ahead")
+	check(popups.size() >= 1, "warning popup shown")
+	var Advisor = load("res://scripts/advisor.gd")
+	var alert_text := ""
+	for a in Advisor.alerts(sim, scenario):
+		alert_text += a["text"] + " | "
+	check(alert_text.contains("Great flood expected"), "flood alert listed")
+	_ticks(3)    # Aprilis: the flood
+	print("  flood: %d of %d buildings left, popups: %s" % [sim.buildings.size(), before, str(popups)])
+	check(sim.buildings.size() < before and sim.buildings.size() > 0, "flood destroyed some buildings, not all")
+	check(sim.river_forecast == "", "forecast cleared after the flood")
+	sim.story.disconnect(on_story)
+
+	# Good flood and drought change the harvest for a year.
+	var near := {"id": "farm", "x": zone_tiles[0].x, "y": zone_tiles[0].y, "w": 1, "h": 1, "connected": true}
+	sim.river_effect = {"id": "good_flood", "months_left": 12}
+	check(is_equal_approx(Seasons.output_mult(sim, near, 8), 2.2 * 1.5), "good flood: +50% near the river")
+	sim.river_effect = {"id": "drought", "months_left": 12}
+	check(is_equal_approx(Seasons.output_mult(sim, fake, 8), 2.2 * 0.6), "drought: -40%")
+	check(SaveSystem.save(sim, scenario, TEST_SAVE) == "", "save with river state")
+	sim.river_effect = {}
+	check(SaveSystem.load_into(sim, scenario, TEST_SAVE) == "", "load with river state")
+	check(sim.river_effect.get("id", "") == "drought", "river effect restored")
+
+	# A house in summer doesn't need firewood; in winter without it, it can't stay a Cottage.
+	_fresh(5000)
+	for x in range(10, 21):
+		sim.place("road", x, 20)
+	sim.place("house", 10, 19)
+	sim.place("market", 10, 21)   # right next to the house: reach is short with few workers
+	sim.place("well", 14, 21)
+	sim.place("granary", 16, 21)
+	sim.place("farm", 18, 21)
+	sim.stock["food"] = 400.0
+	_ticks(7)    # through Iulius (summer)
+	var h: Dictionary = sim.buildings[sim.uid_at(Vector2i(10, 19))]
+	var summer_tier: int = h["tier"]
+	print("  summer house: " + " / ".join(PackedStringArray(Advisor.house_lines(sim, h))))
+	_ticks(2)    # September: autumn, no woodcutter
+	print("  cottage without firewood: tier %d in summer, %d in autumn" % [summer_tier, h["tier"]])
+	check(summer_tier == 2, "Cottage in summer without firewood")
+	check(h["tier"] < 2, "drops a level when the cold months come without firewood")
 
 
 func check(ok: bool, what: String) -> void:

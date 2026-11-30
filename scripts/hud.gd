@@ -4,6 +4,8 @@ extends CanvasLayer
 ## All explanation text comes from advisor.gd.
 
 const TradePanel = preload("res://scripts/trade_panel.gd")
+const LEFT_WIDTH := 500.0    # info panel text width (left column)
+const RIGHT_WIDTH := 440.0   # breakdown text width (right column) - together they fit in 1280 px
 const Advisor = preload("res://scripts/advisor.gd")
 const HELP := "Left-click / drag: build    Right-click or Esc: cancel tool\nWASD / arrows / middle-drag: move    Wheel: zoom    Space: pause\nHover or click a building to see how it is doing and why.\nClick the numbers in the top bar for a breakdown.\nRed dot = needs a road. Orange dot = short of workers or goods."
 
@@ -32,7 +34,10 @@ var _breakdown: PanelContainer
 var _breakdown_title: Label
 var _breakdown_body: Label
 var _breakdown_kind := ""
+var _alerts_panel: PanelContainer
+var _trade_open_before := false   # Stores & Trade is hidden while a breakdown is shown
 var _pinned_uid := -1
+var _refresh_pending := false
 
 
 func setup(s, v, sc, m) -> void:
@@ -41,16 +46,24 @@ func setup(s, v, sc, m) -> void:
 	scenario = sc
 	main = m
 	_build_ui()
-	sim.stats_changed.connect(_refresh)
+	sim.stats_changed.connect(_queue_refresh)
 	sim.message.connect(show_message)
-	scenario.changed.connect(_refresh)
+	scenario.changed.connect(_queue_refresh)
 	view.tool_changed.connect(_on_tool_changed)
 	view.hover_changed.connect(_on_hover)
 	view.tile_clicked.connect(_on_tile_clicked)
 	_refresh()
 
 
+## Many changes can happen in one frame (e.g. dragging a long road); redraw the HUD once.
+func _queue_refresh() -> void:
+	_refresh_pending = true
+
+
 func _process(delta: float) -> void:
+	if _refresh_pending:
+		_refresh_pending = false
+		_refresh()
 	if _msg_time > 0.0:
 		_msg_time -= delta
 		_msg.modulate.a = clampf(_msg_time, 0.0, 1.0)
@@ -59,7 +72,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		pin(-1)
-		_breakdown.visible = false
+		close_breakdown()
 
 
 func show_message(text: String) -> void:
@@ -141,6 +154,8 @@ func _build_ui() -> void:
 	var info_box := VBoxContainer.new()
 	info_panel.add_child(info_box)
 	_info = Label.new()
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info.custom_minimum_size.x = LEFT_WIDTH   # fixed width so it never runs under the right column
 	info_box.add_child(_info)
 	_warn = Label.new()
 	_warn.add_theme_color_override("font_color", Color(1, 0.55, 0.4))
@@ -155,21 +170,21 @@ func _build_ui() -> void:
 	right.offset_top = 48
 	right.offset_right = -8
 	right.add_theme_constant_override("separation", 6)
-	var alerts_panel := PanelContainer.new()
-	right.add_child(alerts_panel)
+	_alerts_panel = PanelContainer.new()
+	right.add_child(_alerts_panel)
 	_alerts_box = VBoxContainer.new()
 	_alerts_box.add_theme_constant_override("separation", 2)
-	alerts_panel.add_child(_alerts_box)
+	_alerts_panel.add_child(_alerts_box)
 	_trade_panel = TradePanel.new()
 	right.add_child(_trade_panel)
 	_trade_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_trade_panel.setup(sim, func(g): show_breakdown("good:" + g, null))
 	_trade_panel.visible = false
 
-	# Breakdown window, opened from the top bar.
+	# Breakdown window (opened from the top bar): fixed in the right column, never over the info panel.
 	_breakdown = PanelContainer.new()
-	add_child(_breakdown)
-	_breakdown.position = Vector2(8, 44)
+	right.add_child(_breakdown)
+	_breakdown.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.12, 0.11, 0.1, 0.96)
 	style.border_color = Color(0.78, 0.62, 0.3)
@@ -184,10 +199,12 @@ func _build_ui() -> void:
 	_breakdown_title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.45))
 	bvb.add_child(_breakdown_title)
 	_breakdown_body = Label.new()
+	_breakdown_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_breakdown_body.custom_minimum_size.x = RIGHT_WIDTH
 	bvb.add_child(_breakdown_body)
 	var close := _button(bvb, "Close", false)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	close.pressed.connect(func(): _breakdown.visible = false)
+	close.pressed.connect(close_breakdown)
 	_breakdown.visible = false
 
 	_msg = Label.new()
@@ -234,6 +251,10 @@ func _button(parent: Control, text: String, toggle := true) -> Button:
 
 
 func _toggle_trade_panel() -> void:
+	if _breakdown.visible:
+		_trade_open_before = _trade_button.button_pressed
+		close_breakdown()
+		return
 	_trade_panel.visible = _trade_button.button_pressed
 	_trade_panel.refresh()
 
@@ -249,15 +270,27 @@ func _on_tool_changed(t: String) -> void:
 
 # ---------- breakdowns ----------
 
-func show_breakdown(kind: String, anchor) -> void:
+func show_breakdown(kind: String, _anchor = null) -> void:
 	if _breakdown.visible and _breakdown_kind == kind:
-		_breakdown.visible = false
+		close_breakdown()
 		return
+	if not _breakdown.visible:
+		_trade_open_before = _trade_panel.visible
 	_breakdown_kind = kind
-	if anchor is Control:
-		_breakdown.position = Vector2(anchor.global_position.x, 44)
 	_breakdown.visible = true
+	_alerts_panel.visible = false
+	_trade_panel.visible = false
 	_refresh_breakdown()
+
+
+func close_breakdown() -> void:
+	if not _breakdown.visible:
+		return
+	_breakdown.visible = false
+	_alerts_panel.visible = true
+	_trade_panel.visible = _trade_open_before
+	if _trade_panel.visible:
+		_trade_panel.refresh()
 
 
 func _refresh_breakdown() -> void:
@@ -266,10 +299,6 @@ func _refresh_breakdown() -> void:
 	var bd: Dictionary = Advisor.breakdown(sim, scenario, _breakdown_kind)
 	_breakdown_title.text = bd["title"]
 	_breakdown_body.text = "\n".join(PackedStringArray(bd["lines"]))
-	_breakdown.reset_size()
-	# keep it on screen
-	var vw: float = get_viewport().get_visible_rect().size.x
-	_breakdown.position.x = clampf(_breakdown.position.x, 8.0, maxf(8.0, vw - _breakdown.size.x - 8.0))
 
 
 # ---------- selection / info ----------

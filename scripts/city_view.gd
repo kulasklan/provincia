@@ -132,12 +132,24 @@ func _draw() -> void:
 			boxes.append(b)
 	for b in flat:
 		_draw_building(b)
+	_draw_flood_zone()
 	_draw_service_reach()
 	boxes.sort_custom(func(a, c): return a["x"] + a["w"] + a["y"] + a["h"] < c["x"] + c["w"] + c["y"] + c["h"])
 	for b in boxes:
 		_draw_building(b)
 	_draw_selection()
 	_draw_preview()
+
+
+## Blue tint on tiles a great flood can reach: shown while building, or when a flood is announced.
+func _draw_flood_zone() -> void:
+	if (tool == "" or tool == BULLDOZE) and sim.river_forecast != "bad_flood":
+		return
+	var col := Color(0.25, 0.5, 1.0, 0.22)
+	for y in sim.height:
+		for x in sim.width:
+			if sim.tile_in_flood_zone(Vector2i(x, y)):
+				draw_colored_polygon(Iso.footprint(x, y, 1, 1), col)
 
 
 func _draw_selection() -> void:
@@ -224,8 +236,9 @@ func _draw_building(b: Dictionary) -> void:
 func _has_problem(b: Dictionary, def: Dictionary) -> bool:
 	if int(def.get("workers", 0)) > 0 and sim.staff_ratio(b) < 0.999:
 		return true
-	return def.get("type", "") == "producer" and b.get("status", "Working") != "Working" \
-		and b.get("status", "") != "Waiting for next month"
+	var status: String = b.get("status", "Working")
+	return def.get("type", "") == "producer" and not status.begins_with("Working") \
+		and status != "Waiting for next month"
 
 
 func _draw_box(pts: PackedVector2Array, h: float, color: Color) -> void:

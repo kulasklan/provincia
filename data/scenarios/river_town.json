@@ -10,7 +10,8 @@
   "time_limit_months": 72,
   "win_mode": "reach",
   "lose_if_debt_months": 6,
-  "allowed_buildings": ["road", "house", "well", "market", "farm", "granary", "clay_pit", "pottery_workshop", "warehouse"],
+  "allowed_buildings": ["road", "house", "well", "market", "farm", "granary", "woodcutter", "clay_pit", "pottery_workshop", "warehouse"],
+  "river_schedule": { "113": "good_flood" },
   "goals": [
     { "type": "population", "target": 200 },
     { "type": "houses", "tier": 2, "target": 8 },

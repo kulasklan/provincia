@@ -1,0 +1,12 @@
+{
+  "seasons": [
+    { "id": "winter", "name": "Winter", "months": [11, 0, 1], "tint": "#b4c6e8", "tint_strength": 0.25 },
+    { "id": "spring", "name": "Spring", "months": [2, 3, 4], "tint": "#dff5c8", "tint_strength": 0.06 },
+    { "id": "summer", "name": "Summer", "months": [5, 6, 7], "tint": "#fff0c0", "tint_strength": 0.1 },
+    { "id": "autumn", "name": "Autumn", "months": [8, 9, 10], "tint": "#f2c48a", "tint_strength": 0.16 }
+  ],
+  "curves": {
+    "grain": [0, 0, 0.2, 0.4, 0.6, 1.0, 1.6, 2.0, 2.2, 2.0, 1.4, 0.6]
+  },
+  "notes": "A curve multiplies a building's monthly output, one value per month starting with Ianuarius. 'grain' adds up to 12, so a farm makes the same wheat per year as without seasons - but almost all of it from summer to autumn."
+}

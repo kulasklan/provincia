@@ -13,14 +13,21 @@ const MENU_SCENE := "res://scenes/Menu.tscn"
 @onready var hud = $HUD
 @onready var dialogue = $Dialogue
 
+const Seasons = preload("res://scripts/sim/seasons.gd")
+
 var _speed_before_dialogue := 1
+var _tint: CanvasModulate
 
 
 func _ready() -> void:
+	_tint = CanvasModulate.new()   # season colour over the map (the HUD is not affected)
+	add_child(_tint)
 	view.set_sim(sim)
 	scenario.setup(sim)
 	hud.setup(sim, view, scenario, self)
 	scenario.story.connect(_on_story)
+	sim.story.connect(func(title, paragraphs): _on_story(title, paragraphs, "event"))
+	sim.stats_changed.connect(func(): _tint.color = Seasons.tint(sim.month))
 	dialogue.opened.connect(_on_dialogue_opened)
 	dialogue.all_closed.connect(_on_dialogue_closed)
 	if GameData.load_on_start:
@@ -40,6 +47,7 @@ func start_scenario(path: String) -> void:
 		hud.show_message(err)
 		return
 	_center_camera()
+	sim.set_speed(1)   # a restarted scenario must not stay paused
 	scenario.show_intro()
 
 
@@ -92,7 +100,7 @@ func _on_story(title: String, paragraphs: Array, kind: String) -> void:
 
 
 func _on_dialogue_opened() -> void:
-	_speed_before_dialogue = maxi(1, sim.speed)
+	_speed_before_dialogue = sim.speed   # if you had paused, it stays paused afterwards
 	sim.set_speed(0)
 
 

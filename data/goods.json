@@ -4,6 +4,7 @@
     { "id": "clay", "name": "Clay", "color": "#a0522d", "base_storage": 40, "buy_price": 5, "sell_price": 1, "default_keep": 40 },
     { "id": "pottery", "name": "Pottery", "color": "#d2691e", "base_storage": 40, "consumed_per_resident": 0.1, "buy_price": 16, "sell_price": 6, "default_keep": 40 },
     { "id": "iron", "name": "Iron", "color": "#7d8590", "base_storage": 40, "buy_price": 12, "sell_price": 4, "default_keep": 0 },
+    { "id": "firewood", "name": "Firewood", "color": "#8a5a3a", "base_storage": 60, "consumed_by_season": { "winter": 0.3, "spring": 0.1, "summer": 0, "autumn": 0.1 }, "buy_price": 4, "sell_price": 1, "default_keep": 60 },
     { "id": "tools", "name": "Tools", "color": "#5a6f8a", "base_storage": 40, "buy_price": 28, "sell_price": 11, "default_keep": 0 }
   ]
 }

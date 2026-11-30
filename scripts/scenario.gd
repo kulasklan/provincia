@@ -28,7 +28,7 @@ func start(scenario_path: String) -> String:
 	var map: Dictionary = GameData.load_map(sc.get("map", ""))
 	if map.is_empty():
 		return "Map not found for scenario: " + scenario_path
-	for k in ["start_funds", "start_goods", "start_year", "allowed_buildings"]:
+	for k in ["start_funds", "start_goods", "start_year", "allowed_buildings", "river_schedule"]:
 		if sc.has(k):
 			map[k] = sc[k]
 	path = scenario_path

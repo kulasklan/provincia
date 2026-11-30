@@ -6,6 +6,8 @@
   "priorities": {
     "debt": 100,
     "goal_deadline": 90,
+    "river_warning": 85,
+    "winter_coming": 72,
     "food_running_out": 88,
     "no_road": 80,
     "immigration_blocked": 75,

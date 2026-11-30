@@ -2,6 +2,10 @@ extends RefCounted
 ## The "Why?" system. Turns the city state into plain-language explanations:
 ## tile/building details, top-bar breakdowns, and the list of most important alerts.
 
+const Seasons = preload("res://scripts/sim/seasons.gd")
+
+const FLOOD_NOTE := "In the flood zone: a great flood may sweep it away."
+
 
 static func _cfg(key: String, default_value):
 	return GameData.advisor.get(key, default_value)
@@ -41,11 +45,15 @@ static func describe_tile(sim, t: Vector2i) -> Array:
 		var note := "you can build here"
 		if not td.get("buildable", true):
 			note = "clear it first (%d denarii)" % int(td.get("clear_cost", 0)) if td.get("clearable", false) else "only special buildings or roads"
-		return ["%s - %s" % [td.get("name", "?"), note]]
+		var out := ["%s - %s" % [td.get("name", "?"), note]]
+		if sim.tile_in_flood_zone(t):
+			out.append("Flood zone: great floods can sweep away buildings here.")
+		return out
 	var b: Dictionary = sim.buildings[u]
-	if sim.type_of(b) == "house":
-		return house_lines(sim, b)
-	return building_lines(sim, b)
+	var lines: Array = house_lines(sim, b) if sim.type_of(b) == "house" else building_lines(sim, b)
+	if sim.type_of(b) != "road" and sim.in_flood_zone(b):
+		lines.append(FLOOD_NOTE)
+	return lines
 
 
 static func house_lines(sim, h: Dictionary) -> Array:
@@ -63,7 +71,11 @@ static func house_lines(sim, h: Dictionary) -> Array:
 		lines.append("Growing: +%d settlers per month" % int(GameData.econ("immigration_per_month", 2)))
 	var have := ["Water: %s" % ("yes" if h["water"] else "no")]
 	for g in GameData.goods_order:
-		if float(GameData.goods[g].get("consumed_per_resident", 0)) > 0:
+		if not Seasons.is_consumed(g):
+			continue
+		if Seasons.per_resident(g, sim.month) <= 0.0:
+			have.append("%s: not needed in %s" % [GameData.good_name(g), Seasons.season_name(sim.month).to_lower()])
+		else:
 			have.append("%s: %s" % [GameData.good_name(g), "yes" if h.get(g, false) else "no"])
 	lines.append("    ".join(PackedStringArray(have)))
 	if h["tier"] + 1 >= tiers.size():
@@ -113,7 +125,7 @@ static func need_blocker(sim, h: Dictionary, need: String) -> String:
 			return "Needs water: a %s reaches it now - water arrives next month" % pname
 		if h["pop"] <= 0:
 			return "Needs %s: no residents yet" % nn
-		var per := float(GameData.goods[need].get("consumed_per_resident", 0))
+		var per: float = Seasons.per_resident(need, sim.month)
 		var have: float = sim.stock.get(need, 0.0)
 		if have < h["pop"] * per:
 			return "Needs %s: a %s reaches it, but the stores are empty (%d left)" % [nn, pname, int(have)]
@@ -141,7 +153,9 @@ static func building_lines(sim, b: Dictionary) -> Array:
 			lines.append("Services reach houses along roads.")
 		"producer":
 			lines.append(_recipe_text(def))
-			lines.append("Status: %s  (%d%% of full output)" % [b.get("status", "-"), roundi(b.get("output", 0.0) * 100)])
+			lines.append("Status: %s  (%d%% of normal output)" % [b.get("status", "-"), roundi(b.get("output", 0.0) * 100)])
+			if def.has("season_curve"):
+				lines.append(_harvest_text(sim, b, def))
 			for g in def.get("consumes", {}):
 				lines.append("%s in store: %d (needs %d per month)" % [GameData.good_name(g), int(sim.stock.get(g, 0)), int(def["consumes"][g])])
 		"service":
@@ -173,6 +187,20 @@ static func building_lines(sim, b: Dictionary) -> Array:
 	if float(def.get("upkeep", 0)) > 0:
 		lines.append("Upkeep: %s / month" % str(def["upkeep"]))
 	return lines
+
+
+static func _harvest_text(sim, b: Dictionary, def: Dictionary) -> String:
+	var mult: float = Seasons.output_mult(sim, b, sim.month)
+	var text := "Harvest this month: %d%% of average. Best months: %s." % [roundi(mult * 100), Seasons.peak_months(def["season_curve"])]
+	var eff: Dictionary = sim.river_effect
+	if int(eff.get("months_left", 0)) > 0:
+		var ev: Dictionary = Seasons.river_event(eff.get("id", ""))
+		if ev.has("harvest_mult"):
+			text += "\n%s: harvests x%s for %d more months." % [ev.get("name", ""), str(ev["harvest_mult"]), int(eff["months_left"])]
+		elif ev.has("harvest_bonus"):
+			var near: bool = sim.near_water(b, int(GameData.river.get("fertile_distance", 3)))
+			text += "\n%s: %s" % [ev.get("name", ""), ("river mud gives +%d%% here for %d more months." % [roundi(float(ev["harvest_bonus"]) * 100), int(eff["months_left"])]) if near else "too far from the river to benefit."]
+	return text
 
 
 static func _recipe_text(def: Dictionary) -> String:
@@ -278,7 +306,12 @@ static func _population_breakdown(sim) -> Dictionary:
 		lines.append("Settlers stay away: too many unemployed. Build workplaces.")
 	elif room > 0:
 		lines.append("Each house with a road gains up to %d settlers a month." % int(GameData.econ("immigration_per_month", 2)))
-	lines.append("Houses grow bigger when they get water, wheat and pottery.")
+	var needs := PackedStringArray()
+	for t in tiers:
+		for n in t.get("needs", []):
+			if not needs.has(need_name(n)):
+				needs.append(need_name(n))
+	lines.append("Houses grow bigger when they get: %s." % ", ".join(needs))
 	return {"title": "Population: %d" % sim.population, "lines": lines}
 
 
@@ -328,7 +361,7 @@ static func _good_breakdown(sim, g: String) -> Dictionary:
 		lines.append("Imported: +%d" % roundi(traded))
 	elif traded < 0:
 		lines.append("Exported: -%d" % roundi(-traded))
-	var net: float = st.get("made", {}).get(g, 0.0) + maxf(traded, 0.0) - st.get("used", {}).get(g, 0.0) + minf(traded, 0.0)
+	var net := float(roundi(st.get("made", {}).get(g, 0.0) + traded - st.get("used", {}).get(g, 0.0)))
 	lines.append("")
 	if net < 0 and stock > 0:
 		lines.append("Falling by %d a month: lasts about %d more months." % [roundi(-net), int(stock / -net)])
@@ -338,6 +371,13 @@ static func _good_breakdown(sim, g: String) -> Dictionary:
 		lines.append("Storage is full: extra production is wasted. Build more storage or export.")
 	else:
 		lines.append("Stable or growing (%+d last month)." % roundi(net))
+	if g == "food":
+		lines.append("%s: farms harvest most in %s, nothing in winter." % [Seasons.season_name(sim.month), Seasons.peak_months("grain")])
+		lines.append("Granaries must carry the city through winter.")
+	if Seasons.is_seasonal(g):
+		var per: Dictionary = GameData.goods[g]["consumed_by_season"]
+		lines.append("Each resident needs per month: winter %s, spring %s, summer %s, autumn %s." % [
+			str(per.get("winter", 0)), str(per.get("spring", 0)), str(per.get("summer", 0)), str(per.get("autumn", 0))])
 	return {"title": GameData.good_name(g), "lines": lines}
 
 
@@ -392,9 +432,62 @@ static func alerts(sim, scenario) -> Array:
 	_house_need_alerts(sim, out, pr.get("houses_missing_need", 50))
 	if sim.embargo_months > 0:
 		out.append(_alert("Trade routes closed for %d more months." % sim.embargo_months, null, pr.get("embargo", 40)))
+	_river_alert(sim, out, pr.get("river_warning", 85))
+	_winter_alerts(sim, out, pr.get("winter_coming", 72))
 
 	out.sort_custom(func(a, b): return a["priority"] > b["priority"])
 	return out.slice(0, int(_cfg("max_alerts", 5)))
+
+
+## Announced river event for the coming spring.
+static func _river_alert(sim, out: Array, priority) -> void:
+	if sim.river_forecast == "" or sim.river_forecast == "calm":
+		return
+	var ev: Dictionary = Seasons.river_event(sim.river_forecast)
+	var text: String = ev.get("alert", ev.get("name", "River event expected"))
+	var tile = null
+	if sim.river_forecast == "bad_flood":
+		var zone: Array = Seasons.buildings_in_flood_zone(sim)
+		text = text % zone.size()
+		if not zone.is_empty():
+			tile = _tile(zone[0])
+	out.append(_alert("%s (%s)" % [text, GameData.month_name(Seasons.event_month())], tile, priority))
+
+
+## In autumn: will the stores last through winter?
+static func _winter_alerts(sim, out: Array, priority) -> void:
+	if Seasons.season(sim.month).get("id", "") != "autumn":
+		return
+	var winter_month := -1
+	for s in GameData.seasons.get("seasons", []):
+		if s["id"] == "winter":
+			winter_month = s["months"][0]
+	if winter_month == -1:
+		return
+	for g in GameData.goods_order:
+		if not Seasons.is_seasonal(g):
+			continue
+		var per: float = Seasons.per_resident(g, winter_month)
+		var people := 0
+		for h in sim.buildings.values():
+			if sim.type_of(h) == "house" and _house_wants(h, g):
+				people += h["pop"]
+		var need := per * people * 3.0
+		var have: float = sim.stock.get(g, 0.0)
+		if need > 0.0 and have < need:
+			out.append(_alert("Winter is coming: %d %s in store, about %d needed" % [int(have), GameData.good_name(g).to_lower(), roundi(need)], null, priority))
+	var eaten: float = sim.stats.get("used", {}).get("food", 0.0)
+	var food: float = sim.stock.get("food", 0.0)
+	if eaten > 0.0 and food < eaten * 3.0:
+		out.append(_alert("Winter is coming: wheat in store lasts only about %d months without a harvest" % int(food / eaten), null, priority))
+
+
+static func _house_wants(h: Dictionary, good: String) -> bool:
+	var tiers := GameData.housing_tiers
+	for i in [h["tier"], h["tier"] + 1]:
+		if i < tiers.size() and tiers[i].get("needs", []).has(good):
+			return true
+	return false
 
 
 ## One alert per need that is holding houses back (e.g. "6 houses can't grow: no water").
