@@ -39,6 +39,45 @@ Future: coastal city, desert trade route, capital-scale finale, map editor scena
 - Advisors panel: labor, finance, trade, health, security, Senate.
 - Scenarios have win/lose goals and time limits.
 
+## Signature Features
+Three systems that set Provincia apart from classic Roman city-builders. Built in this order,
+one at a time, before any art polish. All numbers and texts live in JSON data files.
+
+### 1. Transparent Advisor ("Why?" system)
+The city never hides its reasons. Anything the player can see can explain itself in plain language.
+- **Houses** say exactly what blocks the next level, with distances and limits:
+  "Needs food: nearest Market is 13 road tiles away (max 10)".
+- **Workplaces** state their condition: "Idle: no clay in storage", "Short 4 workers", "No road access".
+- **Top-bar numbers** (Denarii, Population, Workers, Wheat) open a short breakdown on click:
+  income and costs by source, production and consumption by building type.
+- **Alerts**: a list of the 3–5 most important problems right now. Clicking one moves the camera
+  to the place and selects the building.
+- Clicking a building pins its explanation, so the player can read it while moving the camera.
+
+### 2. Seasons and the River
+The year has a rhythm, and the river is both a gift and a threat.
+- Four seasons per year, shown in the top bar and as a subtle tint on the map.
+- Farms produce mostly at the summer/autumn harvest; granaries must carry the city through winter.
+- Winter raises demand: a new good, **Firewood**, cut by a **Woodcutter** on forest tiles.
+- Random yearly river events: a **good flood** (fertile soil, bonus harvest for farms near the river),
+  a **bad flood** (damages buildings in the flood zone beside the river), and **drought** (smaller harvest).
+  The player is warned one season ahead.
+- Harvest curves, event chances and damage are all data (JSON).
+
+### 3. Factions and Political Decisions
+The governor answers to people, not only to numbers.
+- Four factions, each with an approval meter from 0 to 100:
+  - **Plebs**: food, jobs, entertainment, low taxes.
+  - **Merchants**: trade, markets, roads, low tariffs.
+  - **Veterans**: security, land, military spending.
+  - **Senate**: tribute paid, goals met, prestige buildings.
+- Approval changes the game: low Plebs bring unrest and emigration; low Merchants give worse trade prices;
+  low Veterans weaken security; low Senate cuts funding and can end in dismissal (scenario loss).
+- Every few months a **decision event** offers 2–3 choices with clear trade-offs, for example
+  "Grain shortage: open the granaries / sell grain abroad / ask the Senate for aid".
+  At least 15 events, written in the governor's voice; some hint at the rival's conspiracy in Rome.
+- A **Factions panel** shows each meter and why it is rising or falling, using the advisor system.
+
 ## Visual style (v1)
 Placeholder colored isometric diamonds/boxes, one color per building type, simple labels.
 Sprite-swappable by design: every building/tile points to a data entry with a `sprite` path
