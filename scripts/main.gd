@@ -63,6 +63,12 @@ func go_to_menu() -> void:
 	get_tree().change_scene_to_file(MENU_SCENE)
 
 
+## Move the camera to a tile (used by the Alerts list).
+func focus_tile(t: Vector2i) -> void:
+	cam.position = Iso.tile_to_world(t.x, t.y)
+	cam._clamp()
+
+
 func _center_camera() -> void:
 	var w: float = sim.width
 	var h: float = sim.height

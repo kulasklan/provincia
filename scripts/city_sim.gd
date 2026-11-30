@@ -300,6 +300,10 @@ func _adjacent_rect(x: int, y: int, w: int, h: int) -> Array:
 	return out
 
 
+func adjacent_tiles(b: Dictionary) -> Array:
+	return _adjacent_tiles(b)
+
+
 func _adjacent_tiles(b: Dictionary) -> Array:
 	return _adjacent_rect(b["x"], b["y"], b["w"], b["h"])
 
@@ -327,7 +331,12 @@ func service_range(b: Dictionary) -> int:
 
 ## Road tiles reachable from a building within its range: tile -> distance.
 func road_reach(b: Dictionary) -> Dictionary:
-	var max_dist := service_range(b)
+	return road_distances(b, service_range(b))
+
+
+## Road distance (in road tiles) from a building to every road tile up to max_dist.
+## The road touching the building counts as 1.
+func road_distances(b: Dictionary, max_dist: int) -> Dictionary:
 	var dist := {}
 	if max_dist <= 0:
 		return dist
@@ -348,6 +357,25 @@ func road_reach(b: Dictionary) -> Dictionary:
 				dist[n] = dist[cur] + 1
 				queue.append(n)
 	return dist
+
+
+## Shortest road distance between a building and another (via its touching roads), or -1.
+func road_gap(dist_from_a: Dictionary, b: Dictionary) -> int:
+	var best := -1
+	for t in _adjacent_tiles(b):
+		if dist_from_a.has(t) and (best == -1 or dist_from_a[t] < best):
+			best = dist_from_a[t]
+	return best
+
+
+## Service buildings that provide a need ("water", or a good handed out by markets).
+func providers_of(need: String) -> Array:
+	var out := []
+	for b in buildings.values():
+		var def := def_of(b)
+		if def.get("service", "") == need or def.get("distributes", []).has(need):
+			out.append(b)
+	return out
 
 
 ## Houses served by one service building: uid -> true.

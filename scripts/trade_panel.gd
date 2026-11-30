@@ -10,7 +10,7 @@ var _rows := {}      # good id -> {"stock", "flow", "traded", "mode", "keep"}
 var _summary: Label
 
 
-func setup(s) -> void:
+func setup(s, on_good_clicked: Callable) -> void:
 	sim = s
 	var vb := VBoxContainer.new()
 	add_child(vb)
@@ -30,8 +30,15 @@ func setup(s) -> void:
 		l.add_theme_color_override("font_color", Color(1, 0.9, 0.6))
 	for g in GameData.goods_order:
 		var def: Dictionary = GameData.goods[g]
-		var name_l := _label(grid, def.get("name", g))
-		name_l.add_theme_color_override("font_color", def["_color"].lightened(0.3))
+		var name_b := Button.new()
+		name_b.text = def.get("name", g)
+		name_b.flat = true
+		name_b.focus_mode = Control.FOCUS_NONE
+		name_b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name_b.tooltip_text = "Click for where it comes from and where it goes"
+		name_b.add_theme_color_override("font_color", def["_color"].lightened(0.3))
+		name_b.pressed.connect(func(): on_good_clicked.call(g))
+		grid.add_child(name_b)
 		var row := {}
 		row["stock"] = _label(grid, "")
 		row["flow"] = _label(grid, "")

@@ -27,6 +27,7 @@ func _initialize() -> void:
 	test_scenario_win_and_lose()
 	test_winter_events()
 	test_scenario_save_load()
+	test_advisor()
 	# Exercise the HUD text for every building and the trade window (catches UI script errors).
 	var hud = scene.get_node("HUD")
 	for b in sim.buildings.values():
@@ -182,6 +183,43 @@ func test_scenario_save_load() -> void:
 	check(SaveSystem.load_into(sim, scenario, TEST_SAVE) == "", "load scenario")
 	check(scenario.data.get("id", "") == "iron_road" and scenario.months == 3, "scenario progress restored")
 	check(sim.is_allowed("iron_mine"), "allowed buildings restored")
+
+
+func test_advisor() -> void:
+	var Advisor = load("res://scripts/advisor.gd")
+	_fresh(5000)
+	for x in range(10, 31):
+		sim.place("road", x, 20)
+	sim.place("house", 10, 19)
+	var h: Dictionary = sim.buildings[sim.uid_at(Vector2i(10, 19))]
+	check(Advisor.need_blocker(sim, h, "water") == "Needs water: no Well built yet", "no well explained")
+	sim.place("market", 22, 21)            # its road (22,20) is 13 road tiles from the house's road (10,20)
+	var m: Dictionary = sim.buildings[sim.uid_at(Vector2i(22, 21))]
+	m["staff"] = 4.0
+	var why: String = Advisor.need_blocker(sim, h, "food")
+	print("  advisor: " + why)
+	check(why == "Needs wheat: nearest Market is 13 road tiles away (max 10)", "market distance explained")
+	m["staff"] = 2.0
+	check(Advisor.need_blocker(sim, h, "food").contains("reach only 5 of 10"), "short-staffed reach explained")
+	sim.place("pottery_workshop", 26, 21)
+	sim.place("granary", 13, 25)           # no road: alert
+	sim.population = 100                   # gives workers for the next month
+	sim.monthly_tick()
+	var potter: Dictionary = sim.buildings[sim.uid_at(Vector2i(26, 21))]
+	check(potter["status"] == "Idle: no clay in storage", "idle workshop explained (%s)" % potter["status"])
+	for kind in ["funds", "population", "workers", "good:food", "good:pottery"]:
+		var bd: Dictionary = Advisor.breakdown(sim, scenario, kind)
+		check(bd["title"] != "" and bd["lines"].size() > 2, "breakdown " + kind)
+	var funds_text := "\n".join(PackedStringArray(Advisor.breakdown(sim, scenario, "funds")["lines"]))
+	check(funds_text.contains("Upkeep: Market x1"), "funds breakdown lists upkeep by building")
+	var alerts: Array = Advisor.alerts(sim, scenario)
+	var texts := PackedStringArray()
+	for a in alerts:
+		texts.append(a["text"])
+	print("  alerts: " + " | ".join(texts))
+	check(alerts.size() >= 2 and alerts.size() <= 5, "3-5 alerts at most")
+	check(" | ".join(texts).contains("Granary has no road access"), "no-road alert")
+	check(" | ".join(texts).contains("Potter - idle: no clay"), "idle workshop alert")
 
 
 func check(ok: bool, what: String) -> void:

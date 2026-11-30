@@ -8,7 +8,23 @@ static func empty_stats() -> Dictionary:
 		"income": 0, "expense": 0, "tax": 0, "upkeep": 0, "trade_in": 0, "trade_out": 0,
 		"labor": 0, "jobs": 0, "unemployed": 0, "immigration_blocked": false,
 		"made": {}, "used": {}, "traded": {},
+		# Breakdowns for the advisor ("Why?") panels:
+		"income_by": {},   # "tax" / "export:<good>" -> denarii
+		"cost_by": {},     # "upkeep:<building id>" / "import:<good>" -> denarii
+		"made_by": {},     # good -> {building id: amount}
+		"used_by": {},     # good -> {building id or "house": amount}
+		"jobs_by": {},     # building id -> [filled, total]
 	}
+
+
+static func _add(d: Dictionary, key: String, amount: float) -> void:
+	d[key] = d.get(key, 0.0) + amount
+
+
+static func _add2(d: Dictionary, outer: String, key: String, amount: float) -> void:
+	if not d.has(outer):
+		d[outer] = {}
+	_add(d[outer], key, amount)
 
 
 static func run(sim) -> void:
@@ -54,6 +70,10 @@ static func _workforce(sim, st: Dictionary) -> void:
 	var fill := 0.0 if jobs == 0 else minf(1.0, float(labor) / jobs)
 	for b in sim.buildings.values():
 		b["staff"] = sim.workers_of(b) * fill if b["connected"] else 0.0
+		var w: int = sim.workers_of(b)
+		if w > 0:
+			var entry: Array = st["jobs_by"].get(b["id"], [0.0, 0])
+			st["jobs_by"][b["id"]] = [entry[0] + b["staff"], entry[1] + w]
 	st["labor"] = labor
 	st["jobs"] = jobs
 	st["unemployed"] = maxi(0, labor - jobs)
@@ -72,33 +92,37 @@ static func _production(sim, st: Dictionary, cap: Dictionary) -> void:
 		var produces: Dictionary = def.get("produces", {})
 		var consumes: Dictionary = def.get("consumes", {})
 		var rate: float = sim.staff_ratio(b)
-		var status := "Working" if rate >= 0.999 else "Short of workers"
+		var short := roundi(sim.workers_of(b) - float(b.get("staff", 0.0)))
+		var status := "Working" if rate >= 0.999 else "Short %d workers" % short
 		if not b["connected"]:
 			status = "No road access"
 		elif rate <= 0.0:
-			status = "No workers"
+			status = "Idle: no workers"
 		else:
 			for g in consumes:
 				var need := float(consumes[g])
 				var have: float = sim.stock.get(g, 0.0)
 				if need > 0.0 and have < need * rate:
 					rate = have / need
-					status = "Not enough %s" % GameData.good_name(g).to_lower()
+					var gname := GameData.good_name(g).to_lower()
+					status = ("Idle: no %s in storage" % gname) if rate <= 0.0 else ("Slowed: not enough %s" % gname)
 			for g in produces:
 				var amount := float(produces[g])
 				var space: float = cap.get(g, 0.0) - sim.stock.get(g, 0.0)
 				if amount > 0.0 and space < amount * rate:
 					rate = maxf(0.0, space / amount)
-					status = "Storage full - build a %s" % ("Granary" if g == "food" else "Warehouse")
+					status = "Storage full for %s - build a %s" % [GameData.good_name(g).to_lower(), "Granary" if g == "food" else "Warehouse"]
 		if rate > 0.0:
 			for g in consumes:
 				var used := float(consumes[g]) * rate
 				sim.stock[g] -= used
 				st["used"][g] += used
+				_add2(st["used_by"], g, b["id"], used)
 			for g in produces:
 				var made := float(produces[g]) * rate
 				sim.stock[g] += made
 				st["made"][g] += made
+				_add2(st["made_by"], g, b["id"], made)
 		b["output"] = rate
 		b["status"] = status
 
@@ -127,6 +151,7 @@ static func _imports(sim, st: Dictionary, cap: Dictionary, capacity: float) -> f
 		sim.stock[g] += amount
 		sim.funds -= amount * price
 		st["trade_out"] += amount * price
+		_add(st["cost_by"], "import:" + g, amount * price)
 		st["traded"][g] += amount
 		capacity -= amount
 	return capacity
@@ -145,6 +170,7 @@ static func _exports(sim, st: Dictionary, capacity: float) -> void:
 		sim.stock[g] -= amount
 		sim.funds += amount * price
 		st["trade_in"] += amount * price
+		_add(st["income_by"], "export:" + g, amount * price)
 		st["traded"][g] -= amount
 		capacity -= amount
 
@@ -177,6 +203,7 @@ static func _supply_houses(sim, st: Dictionary, houses: Array) -> void:
 	for h in houses:
 		h["water"] = water.has(h["uid"])
 		var here: Dictionary = access.get(h["uid"], {})
+		h["market"] = here.keys()   # goods a market can bring here (for the advisor)
 		for g in GameData.goods_order:
 			var per := float(GameData.goods[g].get("consumed_per_resident", 0))
 			if per <= 0.0:
@@ -188,6 +215,7 @@ static func _supply_houses(sim, st: Dictionary, houses: Array) -> void:
 			if sim.stock[g] >= need:
 				sim.stock[g] -= need
 				st["used"][g] += need
+				_add2(st["used_by"], g, "house", need)
 				h[g] = true
 
 
@@ -233,7 +261,11 @@ static func _budget(sim, st: Dictionary) -> void:
 	var tax: float = sim.population * float(GameData.econ("tax_per_resident", 0.4))
 	var upkeep := 0.0
 	for b in sim.buildings.values():
-		upkeep += float(sim.def_of(b).get("upkeep", 0))
+		var u := float(sim.def_of(b).get("upkeep", 0))
+		upkeep += u
+		if u > 0.0:
+			_add(st["cost_by"], "upkeep:" + b["id"], u)
+	_add(st["income_by"], "tax", tax)
 	sim.funds += tax - upkeep
 	st["tax"] = roundi(tax)
 	st["upkeep"] = roundi(upkeep)

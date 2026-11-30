@@ -7,6 +7,9 @@ const BULLDOZE := "bulldoze"
 
 signal tool_changed(tool: String)
 signal hover_changed(tile: Vector2i)
+signal tile_clicked(tile: Vector2i)   # left click with no build tool
+
+var selected_uid := -1   # building outlined as "selected" (pinned in the info panel)
 
 var sim
 var tool := ""
@@ -44,7 +47,9 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed and tool != "":
+			if event.pressed and tool == "":
+				tile_clicked.emit(hover)
+			elif event.pressed and tool != "":
 				dragging = true
 				drag_start = hover
 				queue_redraw()
@@ -131,7 +136,23 @@ func _draw() -> void:
 	boxes.sort_custom(func(a, c): return a["x"] + a["w"] + a["y"] + a["h"] < c["x"] + c["w"] + c["y"] + c["h"])
 	for b in boxes:
 		_draw_building(b)
+	_draw_selection()
 	_draw_preview()
+
+
+func _draw_selection() -> void:
+	if not sim.buildings.has(selected_uid):
+		return
+	var b: Dictionary = sim.buildings[selected_uid]
+	var h := _height_of(b)
+	var pts := Iso.footprint(b["x"], b["y"], b["w"], b["h"])
+	draw_polyline(_closed(pts), Color(1, 0.9, 0.2), 2.5)
+	if h > 0.0:
+		var up := Vector2(0, -h)
+		var top := PackedVector2Array([pts[0] + up, pts[1] + up, pts[2] + up, pts[3] + up])
+		draw_polyline(_closed(top), Color(1, 0.9, 0.2), 2.5)
+		for i in 4:
+			draw_line(pts[i], top[i], Color(1, 0.9, 0.2), 1.5)
 
 
 func _draw_terrain() -> void:

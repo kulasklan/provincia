@@ -1,0 +1,18 @@
+{
+  "max_alerts": 5,
+  "search_distance": 60,
+  "food_warning_months": 3,
+  "goal_warning_months": 12,
+  "priorities": {
+    "debt": 100,
+    "goal_deadline": 90,
+    "food_running_out": 88,
+    "no_road": 80,
+    "immigration_blocked": 75,
+    "idle_workplace": 70,
+    "labor_shortage": 65,
+    "storage_full": 60,
+    "houses_missing_need": 50,
+    "embargo": 40
+  }
+}

@@ -11,6 +11,7 @@ var goods := {}              # id -> definition (prices, storage, consumption)
 var goods_order := []
 var economy := {}
 var campaign := {}           # scenario list and campaign text (data/campaign.json)
+var advisor := {}            # alert priorities and limits (data/advisor.json)
 
 var progress_path := "user://progress.json"   # tests point this elsewhere
 
@@ -51,6 +52,7 @@ func load_all() -> void:
 
 	economy = _load_json("res://data/economy.json")
 	campaign = _load_json("res://data/campaign.json")
+	advisor = _load_json("res://data/advisor.json")
 
 
 func load_json(path: String) -> Dictionary:
