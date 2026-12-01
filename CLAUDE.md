@@ -12,7 +12,7 @@ Read GAME_DESIGN.md first. It is the source of truth for scope, story and roadma
 - Every building/tile has a `sprite` field; v1 uses simple generated colored shapes so art can be swapped later.
 - Keep scripts small and organized: scenes/, scripts/, data/, assets/.
 - After each change, tell the owner exactly what to do to test it (open project, press F5, what to click).
-- Commit to git after each working step with a clear message.
+- Commit to git after each working step with a clear message, then push to GitHub (`git push`, remote `origin`, private repo).
 - The owner is not a programmer: explain results in plain language, keep answers short.
 - Ask before big design changes; otherwise make reasonable choices and note them.
 
