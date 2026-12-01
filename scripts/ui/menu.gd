@@ -12,7 +12,6 @@ var _choice_buttons := {}   # path -> Button
 var _d_title: Label
 var _d_sub: Label
 var _d_body: Label
-var _begin: Button
 
 
 func _ready() -> void:
@@ -84,10 +83,10 @@ func _ready() -> void:
 	right.add_child(HSeparator.new())
 	_d_body = _wrap(_label(right, "", 17, Color(0.92, 0.9, 0.85)))
 	_d_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_begin = _button(right, "Begin")
-	_begin.custom_minimum_size = Vector2(200, 44)
-	_begin.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_begin.pressed.connect(_start_selected)
+	var begin := _button(right, "Begin")
+	begin.custom_minimum_size = Vector2(200, 44)
+	begin.size_flags_horizontal = Control.SIZE_SHRINK_END
+	begin.pressed.connect(_start_selected)
 
 	if paths.size() > 0:
 		_select(paths[0])
@@ -117,7 +116,7 @@ func _select(path: String) -> void:
 			lines.append("   -  " + Scenario.describe_goal(g))
 	var months := int(sc.get("time_limit_months", 0))
 	if months > 0:
-		lines.append("Time limit: %s" % (("%d years" % (months / 12)) if months % 12 == 0 else ("%d months" % months)))
+		lines.append("Time limit: %s" % (("%d years" % (months / 12.0)) if months % 12 == 0 else ("%d months" % months)))
 	else:
 		lines.append("No time limit.")
 	lines.append("Starting treasury: %d denarii" % int(sc.get("start_funds", 0)))
@@ -152,10 +151,10 @@ func _continue_text() -> String:
 	return "Continue: %s (%s %d AD)" % [sc.get("title", "saved game"), CitySim.MONTHS[m], int(data.get("year", 0))]
 
 
-func _label(parent: Control, text: String, size: int, color: Color) -> Label:
+func _label(parent: Control, text: String, font_size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
 	parent.add_child(l)
 	return l

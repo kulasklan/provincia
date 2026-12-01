@@ -18,6 +18,12 @@ func _initialize() -> void:
 	var scene: Node = load("res://scenes/Main.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	var scene_problems: Array = scene.check_scene()
+	check(scene_problems.is_empty(), "Main.tscn complete: " + ", ".join(PackedStringArray(scene_problems)))
+	if not scene_problems.is_empty():
+		print("RESULT: FAIL (Main.tscn is broken - restore it with: git checkout -- scenes/Main.tscn)")
+		quit(1)
+		return
 	sim = scene.get_node("CitySim")
 	scenario = scene.get_node("Scenario")
 	map = gd.load_map(gd.econ("default_map", ""))

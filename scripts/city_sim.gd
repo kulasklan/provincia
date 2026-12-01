@@ -8,7 +8,8 @@ const Seasons = preload("res://scripts/sim/seasons.gd")
 signal map_changed
 signal stats_changed
 signal month_ended
-signal message(text: String)
+@warning_ignore("unused_signal")
+signal message(text: String)   # sent by the view, seasons and politics
 signal story(title: String, paragraphs: Array)   # river warnings, floods
 
 const MONTHS := ["Ianuarius", "Februarius", "Martius", "Aprilis", "Maius", "Iunius",

@@ -269,21 +269,21 @@ func _button(parent: Control, text: String, toggle := true) -> Button:
 
 
 ## Right column shows one window at a time: Stores & Trade or Factions.
-func _toggle_side(name: String) -> void:
+func _toggle_side(panel: String) -> void:
 	if _breakdown.visible:
 		_breakdown.visible = false
 		_alerts_panel.visible = true
-		_set_side(name)
+		_set_side(panel)
 		return
-	_set_side("" if _side == name else name)
+	_set_side("" if _side == panel else panel)
 
 
-func _set_side(name: String) -> void:
-	_side = name
-	_trade_panel.visible = name == "trade"
-	_factions_panel.visible = name == "factions"
-	_trade_button.set_pressed_no_signal(name == "trade")
-	_factions_button.set_pressed_no_signal(name == "factions")
+func _set_side(panel: String) -> void:
+	_side = panel
+	_trade_panel.visible = panel == "trade"
+	_factions_panel.visible = panel == "factions"
+	_trade_button.set_pressed_no_signal(panel == "trade")
+	_factions_button.set_pressed_no_signal(panel == "factions")
 	if _trade_panel.visible:
 		_trade_panel.refresh()
 	if _factions_panel.visible:

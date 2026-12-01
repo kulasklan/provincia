@@ -79,7 +79,7 @@ func _placements() -> Array:
 		return []
 	var mode: String = "area" if tool == BULLDOZE else GameData.buildings[tool].get("placement", "single")
 	var size := _tool_size()
-	var offset := Vector2i((size.x - 1) / 2, (size.y - 1) / 2)
+	var offset := Vector2i(floori((size.x - 1) / 2.0), floori((size.y - 1) / 2.0))   # centre the footprint on the cursor
 	if not dragging or mode == "single":
 		return [hover - offset]
 	var a := drag_start

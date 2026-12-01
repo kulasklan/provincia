@@ -4,25 +4,74 @@ extends Node2D
 
 const Iso = preload("res://scripts/iso.gd")
 const SaveSystem = preload("res://scripts/save_system.gd")
+const Decisions = preload("res://scripts/sim/decisions.gd")
+const Seasons = preload("res://scripts/sim/seasons.gd")
 const MENU_SCENE := "res://scenes/Menu.tscn"
 
-@onready var sim = $CitySim
-@onready var scenario = $Scenario
-@onready var view = $CityView
-@onready var cam: Camera2D = $Camera
-@onready var hud = $HUD
-@onready var dialogue = $Dialogue
-@onready var politics = $Politics
+## Child nodes scenes/Main.tscn must have, and the script each must carry.
+const REQUIRED_NODES := {
+	"CitySim": "res://scripts/city_sim.gd",
+	"Scenario": "res://scripts/scenario.gd",
+	"Politics": "res://scripts/politics.gd",
+	"CityView": "res://scripts/city_view.gd",
+	"Camera": "res://scripts/camera_controller.gd",
+	"HUD": "res://scripts/hud.gd",
+	"Dialogue": "res://scripts/ui/dialogue.gd",
+}
 
-const Decisions = preload("res://scripts/sim/decisions.gd")
-
-const Seasons = preload("res://scripts/sim/seasons.gd")
+# get_node_or_null: a missing node gives a clear message below instead of a crash.
+@onready var sim = get_node_or_null("CitySim")
+@onready var scenario = get_node_or_null("Scenario")
+@onready var view = get_node_or_null("CityView")
+@onready var cam: Camera2D = get_node_or_null("Camera")
+@onready var hud = get_node_or_null("HUD")
+@onready var dialogue = get_node_or_null("Dialogue")
+@onready var politics = get_node_or_null("Politics")
 
 var _speed_before_dialogue := 1
 var _tint: CanvasModulate
+var _ready_ok := false
+
+
+## Lists missing nodes or nodes with the wrong script. Empty = the scene is complete.
+func check_scene() -> Array:
+	var problems := []
+	for node_name in REQUIRED_NODES:
+		var n := get_node_or_null(node_name)
+		if n == null:
+			problems.append("missing node '%s'" % node_name)
+		elif n.get_script() == null or n.get_script().resource_path != REQUIRED_NODES[node_name]:
+			problems.append("node '%s' should use %s" % [node_name, REQUIRED_NODES[node_name]])
+	return problems
+
+
+func _show_fatal(problems: Array) -> void:
+	var msg := "scenes/Main.tscn is incomplete: %s.\n\nThis usually means Godot saved an old copy of the scene that it still had open.\n\nTo fix it:\n1. Close Godot.\n2. In the project folder run:  git checkout -- scenes/Main.tscn\n3. Open the project again (if Godot asks about files changed on disk, choose Reload)." % ", ".join(PackedStringArray(problems))
+	push_error(msg.replace("\n", " "))
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color(0.25, 0.05, 0.05)
+	layer.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var label := Label.new()
+	label.text = "The game cannot start\n\n" + msg
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 20)
+	layer.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.offset_left = 40
+	label.offset_top = 40
+	label.offset_right = -40
 
 
 func _ready() -> void:
+	var problems := check_scene()
+	if not problems.is_empty():
+		_show_fatal(problems)
+		return
+	_ready_ok = true
 	_tint = CanvasModulate.new()   # season colour over the map (the HUD is not affected)
 	add_child(_tint)
 	view.set_sim(sim)
@@ -133,7 +182,7 @@ func _on_dialogue_closed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if dialogue.is_open():
+	if not _ready_ok or dialogue.is_open():
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
 		sim.set_speed(0 if sim.speed > 0 else 1)
