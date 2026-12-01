@@ -5,6 +5,10 @@ extends RefCounted
 const Seasons = preload("res://scripts/sim/seasons.gd")
 
 const FLOOD_NOTE := "In the flood zone: a great flood may sweep it away."
+const POLITICS_LABELS := {
+	"tariffs": "Tariffs on trade", "senate_grant": "Funding from the Senate",
+	"tribute": "Tribute to Rome", "military": "Garrison pay (military spending)",
+}
 
 
 static func _cfg(key: String, default_value):
@@ -69,7 +73,9 @@ static func house_lines(sim, h: Dictionary) -> Array:
 		lines.append("Not growing: too many unemployed in the city, settlers stay away")
 	else:
 		lines.append("Growing: +%d settlers per month" % int(GameData.econ("immigration_per_month", 2)))
-	var have := ["Water: %s" % ("yes" if h["water"] else "no")]
+	var have := []
+	for service in GameData.services:
+		have.append("%s: %s" % [service.capitalize(), "yes" if h.get(service, false) else "no"])
 	for g in GameData.goods_order:
 		if not Seasons.is_consumed(g):
 			continue
@@ -178,6 +184,9 @@ static func building_lines(sim, b: Dictionary) -> Array:
 				lines.append("Adds room for %d of: %s" % [int(stor.get("capacity", 0)), ", ".join(names)])
 			else:
 				lines.append("Not working (no road or workers): its space does not count.")
+		"prestige":
+			var on: bool = sim.staff_ratio(b) > 0.0
+			lines.append("Prestige for the Senate: +%d%s" % [int(def.get("prestige", 0)), "" if on else " (only when staffed and on a road)"])
 		"trade":
 			var capacity := float(def.get("trade_capacity", 0))
 			lines.append("Moves up to %d goods / month (now %d)" % [int(capacity), roundi(capacity * sim.staff_ratio(b))])
@@ -228,6 +237,8 @@ static func breakdown(sim, scenario, kind: String) -> Dictionary:
 		return _workers_breakdown(sim)
 	if kind.begins_with("good:"):
 		return _good_breakdown(sim, kind.substr(5))
+	if kind.begins_with("faction:") and sim.politics != null:
+		return sim.politics.explain(kind.substr(8))
 	return {"title": "?", "lines": []}
 
 
@@ -244,9 +255,10 @@ static func _funds_breakdown(sim, scenario) -> Dictionary:
 	var lines := ["Last month: +%d income, -%d costs  =  %+d" % [inc, costs, inc - costs], "", "Income:"]
 	var income_by: Dictionary = st.get("income_by", {})
 	for k in _sorted_desc(income_by):
-		var label: String = k
+		var label: String = POLITICS_LABELS.get(k, k)
 		if k == "tax":
-			label = "Taxes (%d residents x %s)" % [sim.population, str(GameData.econ("tax_per_resident", 0))]
+			label = "Taxes (%d residents x %s, %s taxes)" % [sim.population, str(GameData.econ("tax_per_resident", 0)),
+				String(sim.politics.option("tax_level").get("label", "normal")).to_lower() if sim.politics != null else "normal"]
 		elif k.begins_with("export:"):
 			label = "Exports: " + GameData.good_name(k.substr(7))
 		lines.append("   +%d  %s" % [roundi(income_by[k]), label])
@@ -255,7 +267,7 @@ static func _funds_breakdown(sim, scenario) -> Dictionary:
 	lines.append("Costs:")
 	var cost_by: Dictionary = st.get("cost_by", {})
 	for k in _sorted_desc(cost_by):
-		var label: String = k
+		var label: String = POLITICS_LABELS.get(k, k)
 		if k.begins_with("upkeep:"):
 			var id: String = k.substr(7)
 			label = "Upkeep: %s x%d" % [_bname(id), _count_buildings(sim, id)]
@@ -302,6 +314,8 @@ static func _population_breakdown(sim) -> Dictionary:
 	lines.append("Room for %d more people in today's houses." % room)
 	if no_road > 0:
 		lines.append("%d houses have no road: they don't grow and people leave." % no_road)
+	if sim.politics != null and int(sim.mods.get("extra_emigration", 0)) > 0:
+		lines.append("Plebs unrest: %s." % sim.politics.effect_text("plebs"))
 	if sim.stats.get("immigration_blocked", false):
 		lines.append("Settlers stay away: too many unemployed. Build workplaces.")
 	elif room > 0:
@@ -432,6 +446,8 @@ static func alerts(sim, scenario) -> Array:
 	_house_need_alerts(sim, out, pr.get("houses_missing_need", 50))
 	if sim.embargo_months > 0:
 		out.append(_alert("Trade routes closed for %d more months." % sim.embargo_months, null, pr.get("embargo", 40)))
+	if sim.politics != null:
+		out.append_array(sim.politics.alerts(pr))
 	_river_alert(sim, out, pr.get("river_warning", 85))
 	_winter_alerts(sim, out, pr.get("winter_coming", 72))
 

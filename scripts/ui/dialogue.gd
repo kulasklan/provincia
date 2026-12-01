@@ -10,6 +10,7 @@ var _root: Control
 var _title: Label
 var _body: Label
 var _buttons: HBoxContainer
+var _choices: VBoxContainer   # used instead of _buttons for decisions (long choice texts)
 
 
 func _ready() -> void:
@@ -53,11 +54,16 @@ func _ready() -> void:
 	_buttons.alignment = BoxContainer.ALIGNMENT_END
 	_buttons.add_theme_constant_override("separation", 10)
 	vb.add_child(_buttons)
+	_choices = VBoxContainer.new()
+	_choices.add_theme_constant_override("separation", 6)
+	vb.add_child(_choices)
 	_root.visible = false
 
 
-func open(title: String, paragraphs: Array, buttons: Array) -> void:
-	_queue.append([title, paragraphs, buttons])
+## buttons: [[text, callable or null, optional disabled reason]].
+## vertical = one full-width button per line (for decision choices).
+func open(title: String, paragraphs: Array, buttons: Array, vertical := false) -> void:
+	_queue.append([title, paragraphs, buttons, vertical])
 	if not _root.visible:
 		_show_next()
 		opened.emit()
@@ -75,15 +81,28 @@ func _show_next() -> void:
 	var item: Array = _queue.pop_front()
 	_title.text = item[0]
 	_body.text = "\n\n".join(PackedStringArray(item[1]))
-	for c in _buttons.get_children():
+	for c in _buttons.get_children() + _choices.get_children():
 		c.queue_free()
-	for spec in item[2]:
+	var vertical: bool = item[3]
+	var box: BoxContainer = _choices if vertical else _buttons
+	var specs: Array = item[2]
+	var all_blocked := true
+	for spec in specs:
+		if spec.size() < 3 or spec[2] == "":
+			all_blocked = false
+	for i in specs.size():
+		var spec: Array = specs[i]
 		var b := Button.new()
 		b.text = spec[0]
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(140, 36)
+		if vertical:
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		# Never leave the player stuck: if every choice is blocked, the last one stays open.
+		var reason: String = spec[2] if spec.size() >= 3 else ""
+		b.disabled = reason != "" and not (all_blocked and i == specs.size() - 1)
 		b.pressed.connect(_on_button.bind(spec[1]))
-		_buttons.add_child(b)
+		box.add_child(b)
 	_root.visible = true
 
 

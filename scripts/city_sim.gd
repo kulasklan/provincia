@@ -43,6 +43,11 @@ var river_forecast := ""      # event announced for this spring ("" = none pendi
 var river_effect := {}        # {"id", "months_left"}: good flood or drought in effect
 var river_schedule := {}      # scenario-fixed events: {"113": "good_flood"}
 var water_dist := PackedInt32Array()   # per tile: road-free distance to the river (0 = water)
+var last_river := {}          # last spring's river event: {"id", "year", "lost"} (factions react to it)
+
+# Politics (scripts/politics.gd) sets these; the monthly rules read them.
+var politics = null
+var mods := {}   # tax_mult, sell_mult, buy_mult, guard_reach_mult, raid_mult, extra_emigration, block_immigration
 
 var speed := 1          # 0 = paused
 var _time_acc := 0.0
@@ -73,6 +78,7 @@ func setup(map_data: Dictionary) -> void:
 	embargo_months = 0
 	river_forecast = ""
 	river_effect = {}
+	last_river = {}
 	river_schedule = map_data.get("river_schedule", {})
 	_compute_water_dist()
 	allowed_buildings = map_data.get("allowed_buildings", [])
@@ -393,6 +399,9 @@ func _refresh_connections() -> void:
 ## Road reach of a service: full range when fully staffed, shorter with fewer workers.
 func service_range(b: Dictionary) -> int:
 	var r := int(def_of(b).get("range", 0))
+	var mod_key: String = def_of(b).get("reach_mod", "")
+	if mod_key != "":
+		r = maxi(1, roundi(r * float(mods.get(mod_key, 1.0))))   # e.g. guards patrol less when Veterans are unhappy
 	if workers_of(b) <= 0:
 		return r if b["connected"] else 0
 	var s := staff_ratio(b)
@@ -476,6 +485,7 @@ func to_dict() -> Dictionary:
 		"stats": stats, "allowed_buildings": allowed_buildings, "terrain_colors": colors,
 		"embargo_months": embargo_months,
 		"river_forecast": river_forecast, "river_effect": river_effect, "river_schedule": river_schedule,
+		"last_river": last_river,
 	}
 
 
@@ -514,6 +524,7 @@ func from_dict(data: Dictionary) -> String:
 	river_forecast = data.get("river_forecast", "")
 	river_effect = data.get("river_effect", {})
 	river_schedule = data.get("river_schedule", {})
+	last_river = data.get("last_river", {})
 	_compute_water_dist()
 	_refresh_connections()
 	population = 0

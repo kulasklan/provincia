@@ -98,8 +98,10 @@ static func after_month(sim) -> Array:
 		var id: String = sim.river_forecast
 		sim.river_forecast = ""
 		var ev := river_event(id)
+		sim.last_river = {"id": id, "year": sim.year, "lost": 0, "month_index": sim.year * 12 + sim.month}
 		if id == "bad_flood":
 			var lost := _flood(sim, float(ev.get("destroy_chance", 0.3)))
+			sim.last_river["lost"] = lost.size()
 			var text: Array = ev.get("happened", []).duplicate()
 			text.append(", ".join(PackedStringArray(lost)) if not lost.is_empty() else "Nothing. Every building stood firm.")
 			popups.append([ev.get("name", "Flood"), text])

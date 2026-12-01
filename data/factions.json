@@ -1,0 +1,100 @@
+{
+  "start_approval": 50,
+  "drift_per_month": 4,
+  "reaction_grace_months": 9,
+  "factions": [
+    {
+      "id": "plebs", "name": "Plebs", "color": "#d9a066",
+      "description": "The common people. They want bread, work, warm homes, entertainment and low taxes.",
+      "factors": [
+        { "type": "need_share", "need": "food", "label": "Bread on the table", "at_zero": -25, "at_full": 10 },
+        { "type": "need_share", "need": "firewood", "label": "Warm homes", "at_zero": -12, "at_full": 4 },
+        { "type": "need_share", "need": "entertainment", "label": "Entertainment", "at_zero": -6, "at_full": 10 },
+        { "type": "unemployment", "label": "Work for all", "at_zero": 6, "at_half": -20 },
+        { "type": "policy", "policy": "tax_level", "label": "Taxes" }
+      ]
+    },
+    {
+      "id": "merchants", "name": "Merchants", "color": "#6fa8dc",
+      "description": "Traders and shopkeepers. They want trade, markets, good roads and low tariffs.",
+      "factors": [
+        { "type": "trade_volume", "label": "Trade through the city", "target": 600, "at_zero": -5, "at_full": 15 },
+        { "type": "need_share", "need": "market", "label": "Markets in reach of homes", "at_zero": -10, "at_full": 8 },
+        { "type": "road_access", "label": "Roads to every workshop", "at_zero": -15, "at_full": 4 },
+        { "type": "policy", "policy": "tariffs", "label": "Tariffs" }
+      ]
+    },
+    {
+      "id": "veterans", "name": "Veterans", "color": "#c0504d",
+      "description": "Retired legionaries. They want safe streets, farmland and a well-paid garrison.",
+      "factors": [
+        { "type": "need_share", "need": "security", "label": "Guards on the streets", "at_zero": -12, "at_full": 10 },
+        { "type": "farmland", "label": "Farmland", "people_per_farm": 80, "at_zero": -10, "at_full": 6 },
+        { "type": "policy", "policy": "military", "label": "Military spending" }
+      ]
+    },
+    {
+      "id": "senate", "name": "Senate", "color": "#e8d9a0",
+      "description": "Rome. It wants tribute, goals met, a solvent treasury and buildings worthy of the empire.",
+      "factors": [
+        { "type": "policy", "policy": "tribute", "label": "Tribute to Rome" },
+        { "type": "goals", "label": "Progress on Rome's goals", "at_zero": -8, "at_full": 12 },
+        { "type": "prestige", "label": "Prestige buildings", "max": 15 },
+        { "type": "treasury", "label": "Treasury in debt", "in_debt": -15 }
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "id": "tax_level", "name": "Taxes", "default": "normal",
+      "options": [
+        { "id": "low", "label": "Low", "tax_mult": 0.7, "factions": { "plebs": 10, "senate": -3 } },
+        { "id": "normal", "label": "Normal", "tax_mult": 1.0, "factions": {} },
+        { "id": "high", "label": "High", "tax_mult": 1.35, "factions": { "plebs": -15, "merchants": -4, "senate": 4 } }
+      ]
+    },
+    {
+      "id": "tariffs", "name": "Tariffs", "default": "normal",
+      "options": [
+        { "id": "low", "label": "None", "tariff_rate": 0.0, "factions": { "merchants": 8 } },
+        { "id": "normal", "label": "Normal (5%)", "tariff_rate": 0.05, "factions": {} },
+        { "id": "high", "label": "High (15%)", "tariff_rate": 0.15, "factions": { "merchants": -12, "senate": 2 } }
+      ]
+    },
+    {
+      "id": "military", "name": "Military", "default": "normal",
+      "options": [
+        { "id": "none", "label": "None", "monthly_cost": 0, "factions": { "veterans": -15 } },
+        { "id": "normal", "label": "Normal (10/mo)", "monthly_cost": 10, "factions": {} },
+        { "id": "high", "label": "High (30/mo)", "monthly_cost": 30, "factions": { "veterans": 12, "plebs": -2 } }
+      ]
+    },
+    {
+      "id": "tribute", "name": "Tribute", "default": "standard",
+      "options": [
+        { "id": "none", "label": "None", "per_resident": 0.0, "factions": { "senate": -20, "plebs": 2 } },
+        { "id": "standard", "label": "Standard", "per_resident": 0.04, "factions": {} },
+        { "id": "generous", "label": "Generous", "per_resident": 0.12, "factions": { "senate": 12 } }
+      ]
+    }
+  ],
+  "effects": {
+    "plebs": { "unrest_below": 30, "riot_below": 15, "unrest_emigration": 1, "riot_emigration": 2, "no_immigration_below": 20 },
+    "merchants": { "price_penalty_at_zero": 0.4 },
+    "veterans": { "guard_reach_at_zero": 0.5, "raid_mult_at_zero": 1.5 },
+    "senate": { "grant_above": 55, "grant_per_point": 1.5, "dismiss_below": 15, "dismiss_months": 6 }
+  },
+  "reactions": {
+    "winter_hunger": { "label": "A hungry winter", "effects": { "plebs": -12, "senate": -3 }, "months": 8 },
+    "winter_cold": { "label": "Cold hearths in winter", "effects": { "plebs": -6 }, "months": 6 },
+    "full_granaries": { "label": "Full granaries before winter", "effects": { "plebs": 6, "senate": 3 }, "months": 6 },
+    "flood_no_losses": { "label": "Stood firm against the great flood", "effects": { "senate": 10, "plebs": 5 }, "months": 12 },
+    "flood_losses": { "label": "Homes and workshops lost to the flood", "effects": { "plebs": -8, "merchants": -4 }, "months": 8 },
+    "good_flood": { "label": "The river's gift", "effects": { "plebs": 4, "merchants": 3 }, "months": 8 },
+    "drought": { "label": "Fear of drought", "effects": { "plebs": -6, "merchants": -3 }, "months": 6 }
+  },
+  "dismissal_story": [
+    "A courier arrives with a letter sealed in black wax. The Senate, \"having lost confidence in the governor of the frontier\", relieves you of your office.",
+    "Somewhere in Rome a rival smiles. Try again, Legatus."
+  ]
+}

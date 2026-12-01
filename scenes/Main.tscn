@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3 uid="uid://cj24o44ytb7km"]
+[gd_scene load_steps=9 format=3 uid="uid://cj24o44ytb7km"]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/city_sim.gd" id="2_sim"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/hud.gd" id="5_hud"]
 [ext_resource type="Script" path="res://scripts/scenario.gd" id="6_scenario"]
 [ext_resource type="Script" path="res://scripts/ui/dialogue.gd" id="7_dialogue"]
+[ext_resource type="Script" path="res://scripts/politics.gd" id="8_politics"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -16,6 +17,9 @@ script = ExtResource("2_sim")
 
 [node name="Scenario" type="Node" parent="."]
 script = ExtResource("6_scenario")
+
+[node name="Politics" type="Node" parent="."]
+script = ExtResource("8_politics")
 
 [node name="CityView" type="Node2D" parent="."]
 script = ExtResource("3_view")

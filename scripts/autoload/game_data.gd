@@ -4,6 +4,7 @@ extends Node
 
 var buildings := {}          # id -> definition
 var building_order := []     # ids in the order they appear in the JSON (toolbar order)
+var services := []           # area services houses can be covered by: water, entertainment, security...
 var terrain := {}            # id -> definition
 var terrain_by_symbol := {}  # map symbol -> terrain id
 var housing_tiers := []      # index = tier level
@@ -14,6 +15,8 @@ var campaign := {}           # scenario list and campaign text (data/campaign.js
 var advisor := {}            # alert priorities and limits (data/advisor.json)
 var seasons := {}            # seasons, map tints, harvest curves (data/seasons.json)
 var river := {}              # yearly river events (data/river.json)
+var factions := {}           # factions, policies, approval effects, reactions (data/factions.json)
+var decisions := {}          # political decision events (data/decisions.json)
 
 var progress_path := "user://progress.json"   # tests point this elsewhere
 
@@ -29,10 +32,14 @@ func _ready() -> void:
 func load_all() -> void:
 	buildings.clear()
 	building_order.clear()
+	services.clear()
 	for e in _load_json("res://data/buildings.json").get("buildings", []):
 		e["_color"] = Color(e.get("color", "#ff00ff"))
 		buildings[e["id"]] = e
 		building_order.append(e["id"])
+		var service: String = e.get("service", "")
+		if service != "" and service != "market" and not services.has(service):
+			services.append(service)
 
 	terrain.clear()
 	terrain_by_symbol.clear()
@@ -63,6 +70,10 @@ func load_all() -> void:
 			months.append(int(m))   # JSON numbers are floats
 		s["months"] = months
 	river = _load_json("res://data/river.json")
+	factions = _load_json("res://data/factions.json")
+	for f in factions.get("factions", []):
+		f["_color"] = Color(f.get("color", "#ffffff"))
+	decisions = _load_json("res://data/decisions.json")
 
 
 func load_json(path: String) -> Dictionary:

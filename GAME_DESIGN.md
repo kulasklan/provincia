@@ -77,6 +77,11 @@ The governor answers to people, not only to numbers.
   "Grain shortage: open the granaries / sell grain abroad / ask the Senate for aid".
   At least 15 events, written in the governor's voice; some hint at the rival's conspiracy in Rome.
 - A **Factions panel** shows each meter and why it is rising or falling, using the advisor system.
+- **Policies** the player sets in that panel: taxes, tariffs, military spending and tribute to Rome.
+  Each has a money effect and a faction effect.
+- New buildings for faction needs: **Theatre** (entertainment), **Guard Post** (security), **Basilica** (prestige).
+- Factions react to seasons and the river: a hungry or cold winter, full granaries before winter,
+  a great flood survived with or without losses, a good flood, a drought.
 
 ## Visual style (v1)
 Placeholder colored isometric diamonds/boxes, one color per building type, simple labels.

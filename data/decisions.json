@@ -1,0 +1,243 @@
+{
+  "first_after_months": 5,
+  "interval_months": [4, 7],
+  "modifier_months": 12,
+  "events": [
+    {
+      "id": "grain_shortage", "title": "Empty Bins", "weight": 4,
+      "conditions": { "min_population": 40, "season": ["winter", "spring"], "stock_below": { "food": 80 } },
+      "text": [
+        "The granary steward came to me at dawn, hat in hand. The bins are nearly bare, and the women at the market have started counting loaves aloud so everyone can hear.",
+        "There are three ways out of this, and none of them is free."
+      ],
+      "choices": [
+        { "label": "Open the last reserves to the people", "effects": { "factions": { "plebs": 10, "senate": -2 }, "goods": { "food": -30 } } },
+        { "label": "Sell what is left to the coast traders", "effects": { "factions": { "merchants": 8, "plebs": -12 }, "funds": 150, "goods": { "food": -30 } } },
+        { "label": "Write to the Senate for grain", "effects": { "factions": { "senate": -10 }, "goods": { "food": 120 } } }
+      ]
+    },
+    {
+      "id": "merchant_guild", "title": "The Merchants' Guild", "weight": 3,
+      "conditions": { "min_population": 60 },
+      "text": [
+        "A delegation of traders in their best cloaks: they want the main road paved in stone, \"for the dignity of the province, and the axles of our carts.\"",
+        "They are not wrong. They are also not offering to pay."
+      ],
+      "choices": [
+        { "label": "Pave the road from the treasury", "effects": { "factions": { "merchants": 12 }, "funds": -200 } },
+        { "label": "Let them pave it, and keep the tolls", "effects": { "factions": { "merchants": 6, "plebs": -6 } } },
+        { "label": "Refuse. The roads are fine.", "effects": { "factions": { "merchants": -8 } } }
+      ]
+    },
+    {
+      "id": "veterans_land", "title": "Old Soldiers Want Land", "weight": 3,
+      "conditions": { "min_population": 50 },
+      "text": [
+        "Twenty veterans of the Danube legions stand outside my door. They were promised land on discharge. The promise was signed in Rome; the land, apparently, is my problem.",
+        "The common pasture by the river would do. The townsfolk graze their goats there."
+      ],
+      "choices": [
+        { "label": "Give them the common pasture", "effects": { "factions": { "veterans": 15, "plebs": -6 } } },
+        { "label": "Pay them in silver instead", "effects": { "factions": { "veterans": 7 }, "funds": -150 } },
+        { "label": "Tell them to take it up with Rome", "effects": { "factions": { "veterans": -12, "senate": 2 } } }
+      ]
+    },
+    {
+      "id": "inspector", "title": "An Inspector from Rome", "weight": 3,
+      "conditions": { "min_months": 8 },
+      "text": [
+        "An inspector has arrived \"to assess the province's needs.\" He is polite, well dressed, and asks a great many questions about my letters to friends in Rome.",
+        "His travel papers were stamped in the office of Senator Naso."
+      ],
+      "choices": [
+        { "label": "Host him lavishly", "effects": { "factions": { "senate": 10 }, "funds": -150 } },
+        { "label": "Show him the honest books", "effects": { "factions": { "senate": 3, "plebs": 2 } } },
+        { "label": "Keep him busy and away from the archive", "effects": { "factions": { "senate": -6 }, "flag": "hid_archive" } }
+      ]
+    },
+    {
+      "id": "harvest_festival", "title": "Harvest Festival", "weight": 3,
+      "conditions": { "season": ["autumn"], "stock_above": { "food": 200 }, "min_population": 40 },
+      "text": [
+        "The harvest is in and the granaries smell of dust and bread. The people ask for a festival to thank the gods of the field.",
+        "A feast costs grain we might want in February. A refusal costs something harder to measure."
+      ],
+      "choices": [
+        { "label": "Hold a great feast", "effects": { "factions": { "plebs": 15 }, "goods": { "food": -100 }, "funds": -50 } },
+        { "label": "A modest offering at the shrine", "effects": { "factions": { "plebs": 5 }, "goods": { "food": -30 } } },
+        { "label": "No festival. There is work to do.", "effects": { "factions": { "plebs": -6, "merchants": 3 } } }
+      ]
+    },
+    {
+      "id": "bandits", "title": "Bandits on the Coast Road", "weight": 3,
+      "conditions": { "min_population": 50 },
+      "text": [
+        "Three wagons robbed in a month on the coast road. The traders want soldiers; the soldiers want pay; the bandits, I am told, want only to be left alone with our goods."
+      ],
+      "choices": [
+        { "label": "Send the veterans to clear the road", "effects": { "factions": { "veterans": 8, "merchants": 6 }, "funds": -80 } },
+        { "label": "Pay the bandits to look elsewhere", "effects": { "factions": { "veterans": -10, "merchants": 3 }, "funds": -120 } },
+        { "label": "Do nothing for now", "effects": { "factions": { "merchants": -10 }, "embargo": 2 } }
+      ]
+    },
+    {
+      "id": "physician", "title": "A Greek Physician", "weight": 2,
+      "conditions": { "min_population": 80 },
+      "text": [
+        "A physician from Thessalonica has arrived with a mule, two slaves and a great many opinions about our water. He offers to stay, for a salary."
+      ],
+      "choices": [
+        { "label": "Hire him", "effects": { "factions": { "plebs": 8, "senate": 2 }, "funds": -120 } },
+        { "label": "Thank him and send him on his way", "effects": { "factions": { "plebs": -3 } } }
+      ]
+    },
+    {
+      "id": "naso_loan", "title": "A Friendly Letter", "weight": 4,
+      "conditions": { "min_months": 12, "not_flag": "naso_loan_answered" },
+      "text": [
+        "A letter from Senator Tiberius Opsius Naso himself, warm as a summer bath. He has heard of my \"difficulties\" and offers a private loan of 400 denarii, \"between friends, with no hurry to repay.\"",
+        "I have never in my life been Naso's friend."
+      ],
+      "choices": [
+        { "label": "Accept the loan", "effects": { "funds": 400, "factions": { "senate": 5 }, "flag": "took_naso_loan" } },
+        { "label": "Decline politely", "effects": { "factions": { "senate": -4 }, "flag": "naso_loan_answered" } },
+        { "label": "Send the letter to your friends in Rome", "effects": { "factions": { "senate": -8, "plebs": 3 }, "flag": "exposed_letter" } }
+      ]
+    },
+    {
+      "id": "naso_debt", "title": "The Loan Comes Due", "weight": 6,
+      "conditions": { "flag": "took_naso_loan", "min_months": 22, "not_flag": "naso_debt_settled" },
+      "text": [
+        "\"No hurry to repay\" lasted ten months. Naso's freedman stands in my hall with a wax tablet: 500 denarii, at once, or the Senate will hear how the governor of the frontier lives on borrowed silver.",
+        "So that was the price of friendship."
+      ],
+      "choices": [
+        { "label": "Pay him 500 denarii", "effects": { "funds": -500, "flag": "naso_debt_settled" } },
+        { "label": "Pay him in grain", "effects": { "goods": { "food": -200 }, "factions": { "plebs": -8 }, "flag": "naso_debt_settled" } },
+        { "label": "Refuse, and let him talk", "effects": { "factions": { "senate": -15 }, "flag": "naso_debt_settled" } }
+      ]
+    },
+    {
+      "id": "missing_wagons", "title": "Missing Supply Wagons", "weight": 3,
+      "conditions": { "min_months": 10, "not_flag": "wagons_answered" },
+      "text": [
+        "A clerk from the quartermaster's office, white with fear: the twelve supply wagons Rome promised us this year were loaded, sealed and sent. They never arrived. Their cargo was sold in Aquileia.",
+        "The sale was signed by a freedman who once served in a senator's house."
+      ],
+      "choices": [
+        { "label": "Investigate quietly", "effects": { "funds": -100, "factions": { "senate": -3 }, "flag": "investigated" } },
+        { "label": "Let it go - accidents happen", "effects": { "factions": { "senate": 3, "merchants": 2 }, "flag": "wagons_answered" } },
+        { "label": "Announce it in the forum", "effects": { "factions": { "plebs": 8, "senate": -10 }, "flag": "investigated" } }
+      ]
+    },
+    {
+      "id": "tax_collector", "title": "A Crooked Tax Collector", "weight": 3,
+      "conditions": { "min_population": 100 },
+      "text": [
+        "My best tax collector has been skimming one coin in ten. He came to us with a glowing recommendation - from an office in Rome I am learning to distrust."
+      ],
+      "choices": [
+        { "label": "Prosecute him and recover the silver", "effects": { "funds": 150, "factions": { "plebs": 8, "senate": -5 } } },
+        { "label": "Dismiss him quietly", "effects": { "factions": { "plebs": -3 } } },
+        { "label": "Keep him, and make him talk", "effects": { "factions": { "plebs": -6 }, "flag": "informer" } }
+      ]
+    },
+    {
+      "id": "flood_refugees", "title": "Refugees from Downstream", "weight": 6,
+      "conditions": { "recent_river": "bad_flood", "min_population": 30 },
+      "text": [
+        "The same flood that struck us drowned three villages downstream. Their people stand at our gates with what they could carry.",
+        "Rome will hear how we answer them. So will our own people, who lost homes too."
+      ],
+      "choices": [
+        { "label": "Take them in", "effects": { "settlers": 20, "goods": { "food": -40 }, "factions": { "senate": 6, "plebs": -4 } } },
+        { "label": "Give bread and send them on", "effects": { "goods": { "food": -40 }, "factions": { "plebs": 2, "senate": 2 } } },
+        { "label": "Close the gates", "effects": { "factions": { "senate": -6, "veterans": 3 } } }
+      ]
+    },
+    {
+      "id": "temple", "title": "The Priests Ask for a Temple", "weight": 2,
+      "conditions": { "min_population": 80 },
+      "text": [
+        "The priests of the old river shrine ask for a proper temple, \"so the gods do not think this a town of goatherds.\" The augur adds, helpfully, that the gods have been known to send floods."
+      ],
+      "choices": [
+        { "label": "Fund a temple", "effects": { "funds": -200, "factions": { "plebs": 8, "senate": 4 } } },
+        { "label": "A new altar will do", "effects": { "funds": -50, "factions": { "plebs": 3 } } },
+        { "label": "The gods can wait", "effects": { "factions": { "plebs": -6 } } }
+      ]
+    },
+    {
+      "id": "grain_speculators", "title": "Grain Speculators", "weight": 5,
+      "conditions": { "river_effect": "drought" },
+      "text": [
+        "With the drought, three merchant houses have bought up the private grain and doubled its price. The bakers are furious. The merchants call it \"the wisdom of the market.\""
+      ],
+      "choices": [
+        { "label": "Cap grain prices by decree", "effects": { "factions": { "plebs": 10, "merchants": -12 } } },
+        { "label": "Let the market decide", "effects": { "factions": { "merchants": 10, "plebs": -10 } } },
+        { "label": "Buy their grain for the city stores", "effects": { "funds": -200, "goods": { "food": 100 }, "factions": { "merchants": 5 } } }
+      ]
+    },
+    {
+      "id": "cold_hearths", "title": "Cold Hearths", "weight": 5,
+      "conditions": { "season": ["winter"], "stock_below": { "firewood": 20 }, "min_population": 40 },
+      "text": [
+        "The woodpiles are gone and the frost has reached the lower town. Last night an old man froze in his bed.",
+        "There is a sacred grove above the town. There are also tribes across the river with wood to sell."
+      ],
+      "choices": [
+        { "label": "Cut the sacred grove", "effects": { "goods": { "firewood": 80 }, "factions": { "plebs": 6, "senate": -4 } } },
+        { "label": "Buy wood from the tribes", "effects": { "funds": -120, "goods": { "firewood": 60 }, "factions": { "veterans": -6 } } },
+        { "label": "They will have to endure", "effects": { "factions": { "plebs": -10 } } }
+      ]
+    },
+    {
+      "id": "envoys", "title": "Envoys from Beyond the River", "weight": 3,
+      "conditions": { "min_months": 6, "min_population": 50 },
+      "text": [
+        "Three riders with painted shields wait at the ford. Their chief offers peace for a gift - or trade, if we have anything worth trading. My veterans have their hands on their swords."
+      ],
+      "choices": [
+        { "label": "Pay for peace", "effects": { "funds": -150, "factions": { "veterans": -8, "merchants": 6 } } },
+        { "label": "Show them our strength", "effects": { "funds": -80, "factions": { "veterans": 10, "merchants": -4 } } },
+        { "label": "Offer them a market day", "effects": { "factions": { "merchants": 10, "veterans": -5 } } }
+      ]
+    },
+    {
+      "id": "census", "title": "The Census Officials", "weight": 2,
+      "conditions": { "min_months": 18, "min_population": 100 },
+      "text": [
+        "The census officials want our numbers. Tribute is set by the census. A smaller number would mean a smaller tribute - and, if discovered, a much larger problem."
+      ],
+      "choices": [
+        { "label": "Report honestly", "effects": { "factions": { "senate": 6 } } },
+        { "label": "Count a little low", "effects": { "funds": 150, "factions": { "senate": -8 }, "flag": "false_census" } }
+      ]
+    },
+    {
+      "id": "informer_talks", "title": "The Informer Talks", "weight": 6,
+      "conditions": { "flag": "informer", "min_months": 20, "not_flag": "informer_done" },
+      "text": [
+        "The tax collector has decided he likes breathing more than he likes his patrons. He names a clerk in Naso's household who pays men like him to bleed frontier provinces dry - so that their governors fail, and their contracts can be sold to friends."
+      ],
+      "choices": [
+        { "label": "Write it all down for Rome", "effects": { "factions": { "senate": -5 }, "flag": "investigated" } },
+        { "label": "Use it to squeeze the clerk for silver", "effects": { "funds": 250, "factions": { "plebs": -4 }, "flag": "informer_done" } }
+      ]
+    },
+    {
+      "id": "name_in_ledger", "title": "A Name in the Ledger", "weight": 8,
+      "conditions": { "flag": "investigated", "min_months": 28, "not_flag": "ledger_done" },
+      "text": [
+        "My men have traced the stolen wagons to a warehouse in Aquileia. The ledger there lists every sale, and every payment, in a neat clerk's hand. Every payment goes to the same house: Senator Tiberius Opsius Naso.",
+        "This is the thread. If I pull it now, the whole cloth may come down - on him, or on me."
+      ],
+      "choices": [
+        { "label": "Send the ledger to your allies in Rome", "effects": { "factions": { "senate": 8, "plebs": 6 }, "flag": "ledger_done" } },
+        { "label": "Keep it, and wait for the right moment", "effects": { "factions": { "senate": 3 }, "flag": "ledger_done" } },
+        { "label": "Sell it back to Naso", "effects": { "funds": 500, "factions": { "plebs": -8, "veterans": -6 }, "flag": "ledger_done" } }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@
   "time_limit_months": 48,
   "win_mode": "survive",
   "lose_if_debt_months": 4,
+  "factions_start": { "senate": 35, "veterans": 45 },
   "goals": [
     { "type": "population", "target": 180 },
     { "type": "stock", "good": "food", "target": 250 },
@@ -34,7 +35,7 @@
       ]
     },
     {
-      "month": 13, "type": "raid", "fraction": 0.4,
+      "month": 13, "type": "raid", "fraction": 0.4, "factions": { "veterans": -8, "plebs": -5 },
       "title": "Raiders at the Stores",
       "text": [
         "Riders came out of the night from beyond the river, set fire to the store sheds and were gone before the watch could form up.",
@@ -42,7 +43,7 @@
       ]
     },
     {
-      "month": 19, "type": "plague", "fraction": 0.25,
+      "month": 19, "type": "plague", "fraction": 0.25, "factions": { "plebs": -8 },
       "title": "Fever in the Lower Town",
       "text": [
         "A fever has come with the thaw. The physicians burn herbs and boil the well water, but the sick houses fill faster than they empty.",
@@ -59,7 +60,7 @@
       ]
     },
     {
-      "month": 28, "type": "funds", "amount": -600,
+      "month": 28, "type": "funds", "amount": -600, "factions": { "senate": -5 },
       "title": "The Senate's Audit",
       "text": [
         "An auditor arrives, sent by Naso's friends. He finds \"irregularities\" in every ledger and fines the province before he has even unpacked.",
@@ -67,7 +68,7 @@
       ]
     },
     {
-      "month": 36, "type": "raid", "fraction": 0.3, "goods": ["food"],
+      "month": 36, "type": "raid", "fraction": 0.3, "goods": ["food"], "factions": { "veterans": -6, "plebs": -4 },
       "title": "Hungry Neighbours",
       "text": [
         "Another hard winter beyond the river, and the raiders come for bread this time, not plunder.",

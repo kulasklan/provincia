@@ -4,6 +4,7 @@ extends CanvasLayer
 ## All explanation text comes from advisor.gd.
 
 const TradePanel = preload("res://scripts/trade_panel.gd")
+const FactionsPanel = preload("res://scripts/ui/factions_panel.gd")
 const LEFT_WIDTH := 500.0    # info panel text width (left column)
 const RIGHT_WIDTH := 440.0   # breakdown text width (right column) - together they fit in 1280 px
 const Advisor = preload("res://scripts/advisor.gd")
@@ -19,7 +20,7 @@ var _funds: Button
 var _pop: Button
 var _workers: Button
 var _food: Button
-var _budget: Label
+var _favor: Button   # compact faction meters in the top bar
 var _date: Label
 var _info: Label
 var _warn: Label
@@ -35,7 +36,10 @@ var _breakdown_title: Label
 var _breakdown_body: Label
 var _breakdown_kind := ""
 var _alerts_panel: PanelContainer
-var _trade_open_before := false   # Stores & Trade is hidden while a breakdown is shown
+var _factions_panel: PanelContainer
+var _factions_button: Button
+var _side := ""          # right-column window: "", "trade" or "factions"
+var _side_before := ""   # restored when the breakdown closes
 var _pinned_uid := -1
 var _refresh_pending := false
 
@@ -49,6 +53,7 @@ func setup(s, v, sc, m) -> void:
 	sim.stats_changed.connect(_queue_refresh)
 	sim.message.connect(show_message)
 	scenario.changed.connect(_queue_refresh)
+	main.politics.changed.connect(_queue_refresh)
 	view.tool_changed.connect(_on_tool_changed)
 	view.hover_changed.connect(_on_hover)
 	view.tile_clicked.connect(_on_tile_clicked)
@@ -93,7 +98,12 @@ func _build_ui() -> void:
 	_pop = _stat_button(tb, "population")
 	_workers = _stat_button(tb, "workers")
 	_food = _stat_button(tb, "good:food")
-	_budget = _label(tb)
+	_favor = Button.new()
+	_favor.flat = true
+	_favor.focus_mode = Control.FOCUS_NONE
+	_favor.tooltip_text = "Faction approval: Plebs, Merchants, Veterans, Senate. Click for details."
+	_favor.pressed.connect(func(): _toggle_side("factions"))
+	tb.add_child(_favor)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tb.add_child(spacer)
@@ -129,7 +139,10 @@ func _build_ui() -> void:
 	bz.pressed.connect(func(): _select(view.BULLDOZE))
 	_tool_buttons[view.BULLDOZE] = bz
 	_trade_button = _button(bb, "Stores & Trade")
-	_trade_button.pressed.connect(_toggle_trade_panel)
+	_trade_button.pressed.connect(func(): _toggle_side("trade"))
+	_factions_button = _button(bb, "Politics")
+	_factions_button.tooltip_text = "Faction approval and policies (taxes, tariffs, military, tribute)."
+	_factions_button.pressed.connect(func(): _toggle_side("factions"))
 	var save_b := _button(bb, "Save", false)
 	save_b.pressed.connect(func(): _report(main.save_game(), "Game saved"))
 	var load_b := _button(bb, "Load", false)
@@ -180,6 +193,11 @@ func _build_ui() -> void:
 	_trade_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_trade_panel.setup(sim, func(g): show_breakdown("good:" + g, null))
 	_trade_panel.visible = false
+	_factions_panel = FactionsPanel.new()
+	right.add_child(_factions_panel)
+	_factions_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_factions_panel.setup(main.politics, func(id): show_breakdown("faction:" + id, null))
+	_factions_panel.visible = false
 
 	# Breakdown window (opened from the top bar): fixed in the right column, never over the info panel.
 	_breakdown = PanelContainer.new()
@@ -250,13 +268,26 @@ func _button(parent: Control, text: String, toggle := true) -> Button:
 	return b
 
 
-func _toggle_trade_panel() -> void:
+## Right column shows one window at a time: Stores & Trade or Factions.
+func _toggle_side(name: String) -> void:
 	if _breakdown.visible:
-		_trade_open_before = _trade_button.button_pressed
-		close_breakdown()
+		_breakdown.visible = false
+		_alerts_panel.visible = true
+		_set_side(name)
 		return
-	_trade_panel.visible = _trade_button.button_pressed
-	_trade_panel.refresh()
+	_set_side("" if _side == name else name)
+
+
+func _set_side(name: String) -> void:
+	_side = name
+	_trade_panel.visible = name == "trade"
+	_factions_panel.visible = name == "factions"
+	_trade_button.set_pressed_no_signal(name == "trade")
+	_factions_button.set_pressed_no_signal(name == "factions")
+	if _trade_panel.visible:
+		_trade_panel.refresh()
+	if _factions_panel.visible:
+		_factions_panel.refresh()
 
 
 func _select(id: String) -> void:
@@ -275,11 +306,12 @@ func show_breakdown(kind: String, _anchor = null) -> void:
 		close_breakdown()
 		return
 	if not _breakdown.visible:
-		_trade_open_before = _trade_panel.visible
+		_side_before = _side
 	_breakdown_kind = kind
 	_breakdown.visible = true
 	_alerts_panel.visible = false
 	_trade_panel.visible = false
+	_factions_panel.visible = false
 	_refresh_breakdown()
 
 
@@ -288,9 +320,7 @@ func close_breakdown() -> void:
 		return
 	_breakdown.visible = false
 	_alerts_panel.visible = true
-	_trade_panel.visible = _trade_open_before
-	if _trade_panel.visible:
-		_trade_panel.refresh()
+	_set_side(_side_before)
 
 
 func _refresh_breakdown() -> void:
@@ -342,13 +372,13 @@ func _show_info(hover: Vector2i) -> void:
 
 func _refresh() -> void:
 	var st: Dictionary = sim.stats
-	_funds.text = "Denarii: %d" % int(sim.funds)
+	_funds.text = "Denarii: %d  (%+d)" % [int(sim.funds), int(st.get("income", 0)) - int(st.get("expense", 0))]
 	_funds.add_theme_color_override("font_color", Color(1, 0.4, 0.4) if sim.funds < 0 else Color(1, 0.9, 0.5))
 	_pop.text = "Population: %d" % sim.population
 	_workers.text = "Workers: %d  Jobs: %d" % [int(st.get("labor", 0)), int(st.get("jobs", 0))]
 	_food.text = "%s: %d  (+%d / -%d)" % [GameData.good_name("food"), int(sim.stock.get("food", 0)),
 		roundi(st.get("made", {}).get("food", 0)), roundi(st.get("used", {}).get("food", 0))]
-	_budget.text = "Last month: +%d / -%d" % [int(st.get("income", 0)), int(st.get("expense", 0))]
+	_refresh_favor()
 	_date.text = sim.date_text()
 	for s in _speed_buttons:
 		_speed_buttons[s].set_pressed_no_signal(s == sim.speed)
@@ -371,7 +401,23 @@ func _refresh() -> void:
 	_refresh_breakdown()
 	if _trade_panel.visible:
 		_trade_panel.refresh()
+	if _factions_panel.visible:
+		_factions_panel.refresh()
 	_show_info(view.hover)
+
+
+## "P 62  M 48  V 50  S 55" in the top bar, red when a faction is unhappy.
+func _refresh_favor() -> void:
+	var pol = main.politics
+	var parts := PackedStringArray()
+	var low := false
+	for f in pol.faction_defs():
+		var a: float = pol.approval.get(f["id"], 50.0)
+		parts.append("%s %d" % [String(f.get("name", "?")).substr(0, 1), roundi(a)])
+		if a < 30.0:
+			low = true
+	_favor.text = "Favor: " + "  ".join(parts)
+	_favor.add_theme_color_override("font_color", Color(1, 0.55, 0.4) if low else Color(0.85, 0.85, 1.0))
 
 
 func _refresh_alerts() -> void:

@@ -11,6 +11,8 @@ static func exists(path := DEFAULT_PATH) -> bool:
 static func save(sim, scenario, path := DEFAULT_PATH) -> String:
 	var data: Dictionary = sim.to_dict()
 	data["scenario"] = scenario.to_dict()
+	if sim.politics != null:
+		data["politics"] = sim.politics.to_dict()
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return "Could not write the save file"
@@ -36,4 +38,6 @@ static func load_into(sim, scenario, path := DEFAULT_PATH) -> String:
 	if err != "":
 		return err
 	scenario.from_dict(data.get("scenario", {}))
+	if sim.politics != null:
+		sim.politics.from_dict(data.get("politics", {}))   # older saves: factions start fresh
 	return ""

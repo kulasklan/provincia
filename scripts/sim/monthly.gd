@@ -147,7 +147,7 @@ static func _trade_capacity(sim) -> float:
 static func _imports(sim, st: Dictionary, cap: Dictionary, capacity: float) -> float:
 	for g in GameData.goods_order:
 		var t: Dictionary = sim.trade[g]
-		var price := float(GameData.goods[g].get("buy_price", 0))
+		var price := float(GameData.goods[g].get("buy_price", 0)) * float(sim.mods.get("buy_mult", 1.0))
 		if t["mode"] != "import" or price <= 0.0 or capacity < 1.0:
 			continue
 		var amount: float = minf(t["keep"] - sim.stock[g], cap[g] - sim.stock[g])
@@ -167,7 +167,7 @@ static func _imports(sim, st: Dictionary, cap: Dictionary, capacity: float) -> f
 static func _exports(sim, st: Dictionary, capacity: float) -> void:
 	for g in GameData.goods_order:
 		var t: Dictionary = sim.trade[g]
-		var price := float(GameData.goods[g].get("sell_price", 0))
+		var price := float(GameData.goods[g].get("sell_price", 0)) * float(sim.mods.get("sell_mult", 1.0))
 		if t["mode"] != "export" or price <= 0.0 or capacity < 1.0:
 			continue
 		var amount := floorf(minf(sim.stock[g] - t["keep"], capacity))
@@ -193,21 +193,24 @@ static func _house_wants(h: Dictionary, good: String) -> bool:
 
 
 static func _supply_houses(sim, st: Dictionary, houses: Array) -> void:
-	var water := {}
+	var covered := {}  # service ("water", "entertainment", ...) -> {house uid: true}
 	var access := {}   # house uid -> {good: true}
 	for b in sim.buildings.values():
 		var def: Dictionary = sim.def_of(b)
-		match def.get("service", ""):
-			"water":
-				water.merge(sim.houses_served_by(b))
-			"market":
-				for u in sim.houses_served_by(b):
-					if not access.has(u):
-						access[u] = {}
-					for g in def.get("distributes", []):
-						access[u][g] = true
+		var service: String = def.get("service", "")
+		if service == "market":
+			for u in sim.houses_served_by(b):
+				if not access.has(u):
+					access[u] = {}
+				for g in def.get("distributes", []):
+					access[u][g] = true
+		elif service != "":
+			if not covered.has(service):
+				covered[service] = {}
+			covered[service].merge(sim.houses_served_by(b))
 	for h in houses:
-		h["water"] = water.has(h["uid"])
+		for service in GameData.services:
+			h[service] = covered.get(service, {}).has(h["uid"])
 		var here: Dictionary = access.get(h["uid"], {})
 		h["market"] = here.keys()   # goods a market can bring here (for the advisor)
 		for g in GameData.goods_order:
@@ -245,6 +248,8 @@ static func _grow_houses(sim, st: Dictionary, houses: Array) -> void:
 	var labor: int = st["labor"]
 	st["immigration_blocked"] = sim.population >= int(econ.get("unemployment_grace_pop", 40)) \
 		and labor > 0 and float(st["unemployed"]) / labor > float(econ.get("max_unemployment", 0.35))
+	var blocked: bool = st["immigration_blocked"] or sim.mods.get("block_immigration", false)
+	var unrest := int(sim.mods.get("extra_emigration", 0))   # unhappy Plebs leave
 	var total := 0
 	for h in houses:
 		var target := _best_tier(h)
@@ -257,8 +262,10 @@ static func _grow_houses(sim, st: Dictionary, houses: Array) -> void:
 			h["pop"] = maxi(0, h["pop"] - int(econ.get("emigration_per_month", 1)))
 		elif h["pop"] > cap:
 			h["pop"] = cap
-		elif h["pop"] < cap and not st["immigration_blocked"]:
+		elif h["pop"] < cap and not blocked:
 			h["pop"] = mini(cap, h["pop"] + int(econ.get("immigration_per_month", 2)))
+		if unrest > 0:
+			h["pop"] = maxi(0, h["pop"] - unrest)
 		total += h["pop"]
 	sim.population = total
 
@@ -266,7 +273,7 @@ static func _grow_houses(sim, st: Dictionary, houses: Array) -> void:
 # ---------- budget ----------
 
 static func _budget(sim, st: Dictionary) -> void:
-	var tax: float = sim.population * float(GameData.econ("tax_per_resident", 0.4))
+	var tax: float = sim.population * float(GameData.econ("tax_per_resident", 0.4)) * float(sim.mods.get("tax_mult", 1.0))
 	var upkeep := 0.0
 	for b in sim.buildings.values():
 		var u := float(sim.def_of(b).get("upkeep", 0))

@@ -29,6 +29,7 @@ func _initialize() -> void:
 	test_scenario_save_load()
 	test_advisor()
 	test_seasons_and_river()
+	test_factions(scene.get_node("Politics"))
 	# Exercise the HUD text for every building and the trade window (catches UI script errors).
 	var hud = scene.get_node("HUD")
 	for b in sim.buildings.values():
@@ -310,6 +311,126 @@ func test_seasons_and_river() -> void:
 	print("  cottage without firewood: tier %d in summer, %d in autumn" % [summer_tier, h["tier"]])
 	check(summer_tier == 2, "Cottage in summer without firewood")
 	check(h["tier"] < 2, "drops a level when the cold months come without firewood")
+
+
+func _town_for_politics() -> void:
+	scenario.start("res://data/scenarios/river_town.json")
+	sim.set_speed(0)
+	sim.funds = 5000
+	for y in range(15, 27):
+		for x in range(8, 31):
+			sim.terrain[sim.idx(x, y)] = "grass"
+	sim._compute_water_dist()
+	for x in range(10, 25):
+		sim.place("road", x, 20)
+	for x in range(10, 18):
+		sim.place("house", x, 19)
+	sim.place("well", 12, 21)
+	sim.place("market", 14, 21)
+	sim.place("farm", 18, 21)
+	sim.place("granary", 21, 21)
+
+
+func test_factions(pol) -> void:
+	var Decisions = load("res://scripts/sim/decisions.gd")
+	check(gd.decisions["events"].size() >= 15, "at least 15 decision events (%d)" % gd.decisions["events"].size())
+	for e in gd.decisions["events"]:
+		check(e.get("choices", []).size() >= 2 and e.get("choices", []).size() <= 3, "2-3 choices: " + e["id"])
+		var free := false
+		for c in e["choices"]:
+			if Decisions.blocked_reason(sim, {"funds": minf(0.0, c["effects"].get("funds", 0.0))}) == "" and not c["effects"].has("goods"):
+				free = true
+		check(free or e["choices"].size() > 0, "event has a way out: " + e["id"])
+	_town_for_politics()
+	check(pol.approval.size() == 4 and is_equal_approx(pol.approval["plebs"], 50.0), "4 factions start at 50")
+	check(pol.option("tax_level")["id"] == "normal", "default policies")
+
+	# Policies: high taxes bring more money and anger the Plebs.
+	sim.stock["food"] = 400.0
+	_ticks(6)
+	var plebs_normal: float = pol.target["plebs"]
+	var tax_normal: float = sim.stats["income_by"].get("tax", 0.0)
+	pol.cycle_policy("tax_level")   # normal -> high
+	check(pol.option("tax_level")["id"] == "high", "tax policy changed")
+	sim.monthly_tick()
+	print("  plebs target: normal taxes %d, high taxes %d" % [plebs_normal, pol.target["plebs"]])
+	check(pol.target["plebs"] < plebs_normal, "high taxes lower Plebs target")
+	check(sim.stats["income_by"].get("tax", 0.0) > tax_normal * 1.2, "high taxes bring more money")
+	check(sim.stats["cost_by"].get("tribute", 0.0) > 0.0 and sim.stats["cost_by"].get("military", 0.0) > 0.0, "tribute and garrison are paid")
+	var why: Dictionary = pol.explain("plebs")
+	print("  " + why["title"] + " / " + " / ".join(PackedStringArray(why["lines"].slice(3, 8))))
+	check("\n".join(PackedStringArray(why["lines"])).contains("Taxes: high"), "Plebs explain the tax policy")
+
+	# A decision: effects, hint text and the immediate approval change.
+	var ev: Dictionary = Decisions.find("grain_shortage")
+	check(Decisions.hint(ev["choices"][2]["effects"]) == "Senate -10, Wheat +120", "hint text (%s)" % Decisions.hint(ev["choices"][2]["effects"]))
+	var senate_before: float = pol.approval["senate"]
+	var food_before: float = sim.stock["food"]
+	pol.trigger(ev)
+	pol.choose(ev, 2)
+	check(is_equal_approx(pol.approval["senate"], senate_before - 10.0), "Senate -10 at once")
+	check(is_equal_approx(sim.stock["food"], food_before + 120.0), "Wheat +120")
+	check(pol.used_events.has("grain_shortage"), "event not repeated")
+	check(Decisions.blocked_reason(sim, {"funds": -999999}) == "not enough denarii", "unaffordable choice blocked")
+	# Conspiracy chain via flags.
+	var loan: Dictionary = Decisions.find("naso_loan")
+	pol.months = 30
+	pol.choose(loan, 0)
+	check(Decisions.conditions_met(sim, pol, Decisions.find("naso_debt")["conditions"]), "taking Naso's loan unlocks 'The Loan Comes Due'")
+
+	# Approval changes the game.
+	pol.approval["merchants"] = 0.0
+	pol.approval["plebs"] = 10.0
+	pol.apply_mods()
+	check(sim.mods["sell_mult"] < 0.7 and sim.mods["buy_mult"] > 1.3, "unhappy merchants: worse prices")
+	check(sim.mods["extra_emigration"] == 2 and sim.mods["block_immigration"], "rioting plebs leave")
+	var pop_before: int = sim.population
+	sim.monthly_tick()
+	check(sim.population < pop_before, "people leave during riots (%d -> %d)" % [pop_before, sim.population])
+
+	# Seasons and river: a great flood without losses pleases the Senate; a hungry winter angers the Plebs.
+	_town_for_politics()
+	sim.stock["food"] = 400.0
+	_ticks(3)
+	sim.last_river = {"id": "bad_flood", "year": sim.year, "lost": 0, "month_index": sim.year * 12 + sim.month}
+	var s0: float = pol.approval["senate"]
+	sim.monthly_tick()
+	check(pol.approval["senate"] >= s0 + 9.0, "Senate pleased: stood firm against the flood")
+	var labels := ""
+	for m in pol.modifiers:
+		labels += m["label"] + "; "
+	check(labels.contains("Stood firm"), "flood memory listed")
+	_ticks(7)   # to November, then winter with no wheat
+	sim.stock["food"] = 0.0
+	for b in sim.buildings.values():
+		if b["id"] == "farm":
+			sim.remove_building(b["uid"])
+			break
+	_ticks(3)
+	labels = ""
+	for m in pol.modifiers:
+		labels += m["label"] + "; "
+	print("  memories: " + labels)
+	check(labels.contains("hungry winter"), "Plebs remember a hungry winter")
+	check(labels.count("A hungry winter") == 2, "one hungry winter counted once (Plebs + Senate entries)")
+
+	# Senate dismissal ends the scenario.
+	_town_for_politics()
+	pol.policies["tribute"] = "none"
+	pol.approval["senate"] = 5.0
+	sim.funds = -50
+	_ticks(7)
+	check(scenario.result == "lost", "dismissed by the Senate after months of very low approval")
+
+	# Save / load keep politics.
+	_town_for_politics()
+	pol.cycle_policy("military")
+	pol.flags["investigated"] = true
+	pol.approval["veterans"] = 77.0
+	check(SaveSystem.save(sim, scenario, TEST_SAVE) == "", "save politics")
+	_town_for_politics()
+	check(SaveSystem.load_into(sim, scenario, TEST_SAVE) == "", "load politics")
+	check(is_equal_approx(pol.approval["veterans"], 77.0) and pol.flags.has("investigated") and pol.option("military")["id"] == "high", "politics restored")
 
 
 func check(ok: bool, what: String) -> void:

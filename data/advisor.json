@@ -5,6 +5,8 @@
   "goal_warning_months": 12,
   "priorities": {
     "debt": 100,
+    "senate_dismissal": 95,
+    "faction_low": 78,
     "goal_deadline": 90,
     "river_warning": 85,
     "winter_coming": 72,

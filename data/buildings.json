@@ -76,6 +76,24 @@
       "description": "Forges 15 iron into 15 tools per month. Tools sell well to traders."
     },
     {
+      "id": "theatre", "name": "Theatre", "type": "service", "service": "entertainment", "range": 10,
+      "cost": 200, "upkeep": 6, "workers": 6,
+      "size": [2, 2], "height": 26, "color": "#b05a8c", "label": "Theatre", "placement": "single", "sprite": "",
+      "description": "Entertains houses within 10 road tiles. The Plebs like it."
+    },
+    {
+      "id": "guard_post", "name": "Guard Post", "type": "service", "service": "security", "range": 8, "reach_mod": "guard_reach_mult",
+      "cost": 90, "upkeep": 4, "workers": 4,
+      "size": [1, 1], "height": 22, "color": "#8c2f2f", "label": "Guard", "placement": "single", "sprite": "",
+      "description": "Keeps houses within 8 road tiles safe. The Veterans like it. Unhappy Veterans patrol less far."
+    },
+    {
+      "id": "basilica", "name": "Basilica", "type": "prestige", "prestige": 8,
+      "cost": 600, "upkeep": 10, "workers": 4,
+      "size": [3, 3], "height": 34, "color": "#e6e0d0", "label": "Basilica", "placement": "single", "sprite": "",
+      "description": "A hall of justice worthy of Rome. Each staffed Basilica pleases the Senate (prestige)."
+    },
+    {
       "id": "trade_post", "name": "Trade Post", "type": "trade", "trade_capacity": 80,
       "cost": 250, "upkeep": 8, "workers": 4,
       "size": [2, 2], "height": 24, "color": "#7a4fa0", "label": "Trade", "placement": "single", "sprite": "",

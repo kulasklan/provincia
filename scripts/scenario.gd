@@ -3,6 +3,7 @@ extends Node
 ## and checks the win/lose goals. All content lives in data/scenarios/*.json.
 
 signal changed
+signal started
 signal story(title: String, paragraphs: Array, kind: String)   # kind: intro, event, won, lost
 
 var sim
@@ -39,6 +40,7 @@ func start(scenario_path: String) -> String:
 	fired = []
 	result = ""
 	sim.setup(map)
+	started.emit()
 	changed.emit()
 	return ""
 
@@ -144,10 +146,11 @@ func _fire_events() -> void:
 func _apply_event(e: Dictionary) -> void:
 	var frac := clampf(float(e.get("fraction", 0.0)), 0.0, 1.0)
 	match e.get("type", "message"):
-		"raid":       # lose a share of stored goods
+		"raid":       # lose a share of stored goods (more if the Veterans are unhappy)
+			var loss := clampf(frac * float(sim.mods.get("raid_mult", 1.0)), 0.0, 1.0)
 			for g in e.get("goods", GameData.goods_order):
 				if sim.stock.has(g):
-					sim.stock[g] *= 1.0 - frac
+					sim.stock[g] *= 1.0 - loss
 		"plague":     # lose a share of residents
 			var total := 0
 			for b in sim.buildings.values():
@@ -164,6 +167,8 @@ func _apply_event(e: Dictionary) -> void:
 			for g in add:
 				if sim.stock.has(g):
 					sim.stock[g] += float(add[g])
+	if e.has("factions") and sim.politics != null:
+		sim.politics.add_effects(e["factions"], e.get("title", "Event"), int(e.get("faction_months", 12)))
 	sim.map_changed.emit()
 	sim.stats_changed.emit()
 
@@ -184,12 +189,20 @@ func _check_end() -> void:
 		_finish("won" if done else "lost", "won" if done else "lost")
 
 
-func _finish(r: String, story_key: String) -> void:
+## Lose for a reason outside the goals (e.g. dismissed by the Senate).
+func fail(story_key: String, fallback_text: Array) -> void:
+	if result != "":
+		return
+	_finish("lost", story_key, fallback_text)
+	changed.emit()
+
+
+func _finish(r: String, story_key: String, fallback_text := []) -> void:
 	result = r
 	if r == "won":
 		GameData.mark_completed(data.get("id", path))
 	var st: Dictionary = data.get("story", {})
-	var text: Array = st.get(story_key, st.get(r, []))
+	var text: Array = st.get(story_key, fallback_text if not fallback_text.is_empty() else st.get(r, []))
 	var heading := "%s - %s" % [title(), "Victory" if r == "won" else "Defeat"]
 	story.emit(heading, text, r)
 
