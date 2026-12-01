@@ -1,7 +1,15 @@
-# Godot cache
+# Godot cache (rebuilt automatically when the project opens)
 .godot/
 /export/
 
-# Engine download (not part of the project)
+# Engine download (not part of the project) - the Godot program and its zip
 *.zip
 Godot_*.exe
+
+# Windows clutter
+Thumbs.db
+desktop.ini
+*.tmp
+
+# Local tool settings (may contain personal paths)
+.claude/settings.local.json
