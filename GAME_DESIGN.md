@@ -83,6 +83,40 @@ The governor answers to people, not only to numbers.
 - Factions react to seasons and the river: a hungry or cold winter, full granaries before winter,
   a great flood survived with or without losses, a good flood, a drought.
 
+### 4. Defense as Logistics
+Combat in classic Roman city-builders was shallow: whoever has more troops wins. Provincia has
+**no tactical battles**. Defense is a building and supply puzzle: where you build walls and towers,
+and whether you can keep a garrison fed, armed and paid.
+
+**Step 1 - Defenses and garrison**
+- **Palisade** (drawn in lines like roads). Roads can't cross it, except through a **Gate**,
+  which is placed on a palisade tile and works as both wall and road.
+- **Watchtower**: adds defense in a radius and (step 2) spots raiders early. Needs a few workers.
+- **Barracks**: houses a garrison (its workers are the soldiers). Every month each barracks needs
+  wheat and weapons from the stores, plus soldiers' pay. Supplied and paid, garrison strength rises
+  month by month; hungry, unarmed or unpaid, it falls, and the Veterans grow angry.
+- **Weapons** come from the existing chain: Iron Mine -> Smithy. A Smithy forges weapons instead of
+  tools whenever the armoury holds less than a few months of the garrison's needs (no micromanagement).
+- **Defense rating** (0-100) for every tile: palisade nearby + watchtower in range (scaled by its staff)
+  + garrison in range (scaled by its strength). Shown as a coloured map overlay while any defense
+  tool is selected, and explained by the advisor:
+  "Weak defense (25): no watchtower within 8 tiles, garrison unsupplied".
+
+**Step 2 - Raids and diplomacy**
+- Raiders come from a defined **hostile map edge**. Watchtowers spot them early: a yellow inbox card
+  ("raiders sighted - 3 months until they arrive"), then a red card when they arrive.
+- The yellow card offers alternatives: **pay tribute** (denarii), **negotiate** (needs Senate or
+  Merchant favor), or **prepare** (rely on your defenses).
+- On arrival, the defense rating where they strike is compared with raid strength: **repelled**,
+  **looted** (goods stolen from the stores, buildings damaged), or **houses burned**. The red card says
+  exactly what was lost and why.
+- Raid size grows with city wealth and time, and scales with scenario difficulty.
+- Factions react: Veterans like strong defense and repelled raids; Plebs hate burned homes; the
+  Senate dislikes paying barbarians too much tribute.
+- "Winter at the Border" uses this system: a hostile border edge, 2-3 escalating raids, and the
+  Naso chain tied to the missing supplies.
+- All numbers live in data/defense.json and data/raids.json.
+
 ### Message inbox (how events reach the player)
 Decisions and story events never stop the game. They arrive as small cards on the right side
 (subject + one-line preview) and slide in from the right; clicking a card opens the full text and choices.

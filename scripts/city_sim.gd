@@ -280,10 +280,16 @@ func check_place(id: String, x: int, y: int) -> String:
 		return "Not available in this province"
 	var size := footprint(id)
 	var allowed: Array = def.get("allowed_terrain", [])
+	var replaces: Array = def.get("replaces", [])   # e.g. a Gate goes on a Palisade
 	for ty in range(y, y + size.y):
 		for tx in range(x, x + size.x):
 			if not in_bounds(tx, ty):
 				return "Outside the map"
+			if not replaces.is_empty():
+				var under: int = owner_uid[idx(tx, ty)]
+				if under == -1 or not replaces.has(buildings[under]["id"]):
+					return def.get("placement_hint", "Must be placed on " + ", ".join(PackedStringArray(replaces)))
+				continue
 			if owner_uid[idx(tx, ty)] != -1:
 				return "Something is already built there"
 			var tid: String = terrain[idx(tx, ty)]
@@ -312,6 +318,10 @@ func place(id: String, x: int, y: int) -> String:
 	if reason != "":
 		return reason
 	var size := footprint(id)
+	if not GameData.buildings[id].get("replaces", []).is_empty():
+		for ty in range(y, y + size.y):
+			for tx in range(x, x + size.x):
+				remove_building(owner_uid[idx(tx, ty)])
 	var b := {"uid": next_uid, "id": id, "x": x, "y": y, "w": size.x, "h": size.y,
 		"pop": 0, "tier": 0, "water": false, "connected": false,
 		"staff": 0.0, "output": 0.0, "status": "Waiting for next month"}
@@ -388,7 +398,7 @@ func _adjacent_tiles(b: Dictionary) -> Array:
 
 func _refresh_connections() -> void:
 	for b in buildings.values():
-		if type_of(b) == "road":
+		if type_of(b) in ["road", "wall"]:   # roads and palisades don't need a road
 			b["connected"] = true
 			continue
 		b["connected"] = false

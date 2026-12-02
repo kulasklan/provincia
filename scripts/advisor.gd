@@ -3,11 +3,13 @@ extends RefCounted
 ## tile/building details, top-bar breakdowns, and the list of most important alerts.
 
 const Seasons = preload("res://scripts/sim/seasons.gd")
+const Defense = preload("res://scripts/sim/defense.gd")
 
 const FLOOD_NOTE := "In the flood zone: a great flood may sweep it away."
 const POLITICS_LABELS := {
 	"tariffs": "Tariffs on trade", "senate_grant": "Funding from the Senate",
-	"tribute": "Tribute to Rome", "military": "Garrison pay (military spending)",
+	"tribute": "Tribute to Rome", "military": "Military spending (policy)",
+	"garrison_pay": "Soldiers' pay (barracks)",
 }
 
 
@@ -57,6 +59,8 @@ static func describe_tile(sim, t: Vector2i) -> Array:
 	var lines: Array = house_lines(sim, b) if sim.type_of(b) == "house" else building_lines(sim, b)
 	if sim.type_of(b) != "road" and sim.in_flood_zone(b):
 		lines.append(FLOOD_NOTE)
+	if not sim.type_of(b) in ["road", "wall"] and Defense.any_defense(sim):
+		lines.append(Defense.explain(sim, t))
 	return lines
 
 
@@ -159,6 +163,11 @@ static func building_lines(sim, b: Dictionary) -> Array:
 			lines.append("Services reach houses along roads.")
 		"producer":
 			lines.append(_recipe_text(def))
+			if b["id"] == GameData.defense.get("weapons", {}).get("maker", ""):
+				var reserve: float = Defense.weapons_reserve(sim)
+				if reserve > 0.0:
+					lines.append("Forges weapons instead while the armoury holds less than %d (now %d) - %d months for the garrison." % [
+						roundi(reserve), int(sim.stock.get("weapons", 0)), int(GameData.defense["weapons"].get("reserve_months", 3))])
 			lines.append("Status: %s  (%d%% of normal output)" % [b.get("status", "-"), roundi(b.get("output", 0.0) * 100)])
 			if def.has("season_curve"):
 				lines.append(_harvest_text(sim, b, def))
@@ -193,8 +202,37 @@ static func building_lines(sim, b: Dictionary) -> Array:
 			if sim.embargo_months > 0:
 				lines.append("Trade routes are closed for %d more months." % sim.embargo_months)
 			lines.append("Set what to trade in 'Stores & Trade'.")
+		"wall":
+			lines.append("Blocks roads (use a Gate). Adds defense within %d tiles." % int(def.get("defense", {}).get("radius", 0)))
+		"defense":
+			var d: Dictionary = def.get("defense", {})
+			lines.append("Adds up to +%d defense within %d tiles; now +%d (%d%% staffed)." % [
+				int(d.get("points", 0)), int(d.get("radius", 0)), roundi(float(d.get("points", 0)) * sim.staff_ratio(b)), roundi(sim.staff_ratio(b) * 100)])
+		"barracks":
+			lines.append_array(barracks_lines(sim, b))
 	if float(def.get("upkeep", 0)) > 0:
 		lines.append("Upkeep: %s / month" % str(def["upkeep"]))
+	return lines
+
+
+static func barracks_lines(sim, b: Dictionary) -> Array:
+	var d: Dictionary = sim.def_of(b).get("defense", {})
+	var g: Dictionary = GameData.defense.get("garrison", {})
+	var strength := float(b.get("strength", g.get("start_strength", 0.2)))
+	var lines := ["Garrison strength: %d%%  (adds +%d defense within %d tiles, up to +%d)" % [
+		roundi(strength * 100), roundi(float(d.get("points", 0)) * strength), int(d.get("radius", 0)), int(d.get("points", 0))]]
+	var need := PackedStringArray()
+	var supply: Dictionary = g.get("supply_per_month", {})
+	for good in supply:
+		need.append("%d %s (%d in store)" % [int(supply[good]), GameData.good_name(good).to_lower(), int(sim.stock.get(good, 0))])
+	lines.append("Needs each month: %s, and %d denarii pay." % [", ".join(need), int(g.get("pay_per_month", 0))])
+	var probs := Defense.supply_problems(sim, b)
+	if b.get("supply", {}).is_empty() and probs.is_empty():
+		lines.append("New garrison: first supplies next month.")
+	elif probs.is_empty():
+		lines.append("Fed, armed and paid: strength rises %d%% a month (max = share of soldiers present)." % roundi(float(g.get("gain_per_month", 0.15)) * 100))
+	else:
+		lines.append("Garrison weakening: " + ", ".join(PackedStringArray(probs)) + ". The Veterans notice.")
 	return lines
 
 
@@ -440,6 +478,11 @@ static func alerts(sim, scenario) -> Array:
 	if int(st.get("jobs", 0)) > int(st.get("labor", 0)):
 		out.append(_alert("Short of %d workers: workplaces run slower." % (int(st["jobs"]) - int(st["labor"])),
 			null, pr.get("labor_shortage", 65)))
+	for b in Defense.barracks_list(sim):
+		var probs := Defense.supply_problems(sim, b)
+		if not probs.is_empty() and b["connected"]:
+			out.append(_alert("Barracks: soldiers %s" % probs[0], _tile(b), pr.get("garrison_unsupplied", 76)))
+			break
 	if not full.is_empty():
 		var b: Dictionary = full[0]
 		out.append(_alert("%s - %s" % [_bname(b["id"]), String(b["status"]).to_lower()], _tile(b), pr.get("storage_full", 60)))

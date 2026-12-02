@@ -37,6 +37,7 @@ func _initialize() -> void:
 	test_seasons_and_river()
 	test_factions(scene.get_node("Politics"))
 	test_inbox(scene)
+	test_defense(scene.get_node("Politics"))
 	# Exercise the HUD text for every building and the trade window (catches UI script errors).
 	var hud = scene.get_node("HUD")
 	for b in sim.buildings.values():
@@ -579,6 +580,103 @@ func test_inbox(scene) -> void:
 		titles += "%s (%s); " % [it["title"], it["priority"]]
 	check(titles.contains("A Letter from Aulus (red)"), "scenario story event arrives as a red card (%s)" % titles)
 	check(not scene.dialogue.is_open(), "no blocking window during play" + ((": " + scene.dialogue._title.text) if scene.dialogue.is_open() else ""))
+
+
+func test_defense(pol) -> void:
+	var Defense = load("res://scripts/sim/defense.gd")
+	var Advisor = load("res://scripts/advisor.gd")
+	_fresh(20000)
+	for x in range(10, 31):
+		sim.place("road", x, 20)
+	for x in range(10, 30):
+		sim.place("house", x, 19)
+	sim.place("well", 12, 21)
+	sim.place("market", 14, 21)
+	sim.place("granary", 17, 21)
+	sim.stock["food"] = 1000.0
+
+	# Palisade and gate: roads only cross the wall through a gate.
+	check(sim.check_place("gate", 11, 24) != "", "a gate needs a palisade under it")
+	for x in range(9, 15):
+		sim.place("palisade", x, 24)
+	check(sim.place("road", 11, 24) != "", "a road can't cross the palisade")
+	check(sim.place("gate", 11, 24) == "", "gate placed on the palisade")
+	for y in [21, 22, 23, 25]:
+		sim.place("road", 11, y)
+	sim.place("house", 10, 25)
+	check(sim.is_road(Vector2i(11, 24)) and sim.buildings[sim.uid_at(Vector2i(10, 25))]["connected"], "the road runs through the gate")
+	check(sim.road_distances(sim.buildings[sim.uid_at(Vector2i(12, 21))], 8).has(Vector2i(11, 25)), "the well reaches past the gate")
+	var wall: Dictionary = sim.buildings[sim.uid_at(Vector2i(13, 24))]
+	check(wall["connected"], "palisades need no road (no red dot)")
+
+	# Defense rating: palisade only, then towers and a garrison.
+	var r: Dictionary = Defense.rating_at(sim, Vector2i(11, 26))
+	print("  defense by the gate: " + Defense.explain(sim, Vector2i(11, 26)))
+	check(r["total"] == 25 and r["label"] == "Weak defense", "palisade alone gives weak defense (%d)" % r["total"])
+	check("; ".join(PackedStringArray(r["missing"])).contains("no watchtower within 8 tiles"), "advisor names the missing watchtower")
+	check(Defense.rating_at(sim, Vector2i(30, 26))["total"] == 0, "far from any defense: 0")
+
+	sim.place("barracks", 20, 21)
+	sim.place("watchtower", 12, 25)   # next to the road through the gate
+	sim.place("smithy", 25, 21)
+	sim.stock["iron"] = 300.0
+	sim.stock["weapons"] = 0.0
+	_ticks(1)
+	var bar: Dictionary = sim.buildings[sim.uid_at(Vector2i(20, 21))]
+	check(sim.buildings[sim.uid_at(Vector2i(25, 21))].get("making", []).has("weapons") or sim.staff_ratio(sim.buildings[sim.uid_at(Vector2i(25, 21))]) <= 0.0,
+		"the Smithy forges weapons while the garrison has none")
+	_ticks(14)
+	sim.stock["food"] = 1000.0
+	print("  pop %d, workers %d/%d, barracks staff %.0f%%, strength %.0f%%, weapons %d" % [sim.population, sim.stats["labor"], sim.stats["jobs"],
+		sim.staff_ratio(bar) * 100, bar.get("strength", 0.0) * 100, sim.stock["weapons"]])
+	check(Defense.fully_supplied(sim, bar), "garrison fed, armed and paid: " + ", ".join(PackedStringArray(Defense.supply_problems(sim, bar))))
+	check(bar["strength"] > 0.5, "garrison strength rises when supplied (%.2f)" % bar["strength"])
+	check(sim.stats["used_by"].get("weapons", {}).has("barracks") and sim.stats["cost_by"].has("garrison_pay"), "garrison eats weapons and is paid (shown in breakdowns)")
+	var smithy: Dictionary = sim.buildings[sim.uid_at(Vector2i(25, 21))]
+	check(sim.stock["weapons"] >= Defense.weapons_reserve(sim) - 15.0, "the Smithy keeps a weapons reserve (%d of %d)" % [sim.stock["weapons"], Defense.weapons_reserve(sim)])
+	print("  smithy: " + smithy.get("status", ""))
+	r = Defense.rating_at(sim, Vector2i(11, 26))
+	print("  defense by the gate now: " + Defense.explain(sim, Vector2i(11, 26)))
+	check(r["total"] >= 95, "palisade + tower + garrison: strong defense (%d)" % r["total"])
+	var grid: PackedFloat32Array = Defense.rating_grid(sim)
+	check(absf(grid[sim.idx(11, 26)] - r["total"]) <= 1.0, "map overlay matches the advisor (%d vs %d)" % [grid[sim.idx(11, 26)], r["total"]])
+	var veterans_ok: Dictionary = {}
+	for c in load("res://scripts/sim/faction_factors.gd").contributions(sim, scenario, pol, pol.faction_def("veterans")):
+		if c["label"].begins_with("A garrison"):
+			veterans_ok = c
+	check(not veterans_ok.is_empty() and veterans_ok["value"] > 0, "Veterans pleased by a supplied garrison")
+	var lines: Array = Advisor.describe_tile(sim, Vector2i(20, 21))
+	print("  barracks: " + " / ".join(PackedStringArray(lines.slice(0, 5))))
+
+	# Save / load keeps garrison strength.
+	var strength: float = bar["strength"]
+	check(SaveSystem.save(sim, scenario, TEST_SAVE) == "", "save defense")
+	check(SaveSystem.load_into(sim, scenario, TEST_SAVE) == "", "load defense")
+	bar = sim.buildings[sim.uid_at(Vector2i(20, 21))]
+	check(is_equal_approx(float(bar["strength"]), strength), "garrison strength restored")
+
+	# No weapons and no wheat: the garrison weakens and the Veterans are angry.
+	smithy = sim.buildings[sim.uid_at(Vector2i(25, 21))]
+	sim.remove_building(smithy["uid"])
+	sim.stock["weapons"] = 0.0
+	sim.stock["food"] = 0.0
+	sim.trade["food"]["mode"] = "none"
+	_ticks(2)
+	bar = sim.buildings[sim.uid_at(Vector2i(20, 21))]
+	var probs: Array = Defense.supply_problems(sim, bar)
+	print("  unsupplied: %s, strength %.2f" % [str(probs), bar["strength"]])
+	check(bar["strength"] < strength - 0.4, "strength falls without supplies")
+	check(str(probs).contains("unarmed") and str(probs).contains("hungry"), "advisor says hungry and unarmed")
+	var why: String = Defense.explain(sim, Vector2i(11, 26))
+	check(why.contains("garrison at") and why.contains("hungry"), "defense explanation names the unsupplied garrison: " + why)
+	for c in load("res://scripts/sim/faction_factors.gd").contributions(sim, scenario, pol, pol.faction_def("veterans")):
+		if c["label"].begins_with("A garrison"):
+			veterans_ok = c
+	check(veterans_ok["value"] < 0, "Veterans angry about a hungry, unarmed garrison (%s)" % veterans_ok["detail"])
+	var alert_text := ""
+	for a in Advisor.alerts(sim, scenario):
+		alert_text += a["text"] + " | "
+	check(alert_text.contains("Barracks: soldiers"), "alert for the unsupplied barracks")
 
 
 func check(ok: bool, what: String) -> void:

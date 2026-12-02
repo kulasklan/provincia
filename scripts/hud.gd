@@ -10,6 +10,7 @@ const InboxDetail = preload("res://scripts/ui/inbox_detail.gd")
 const LEFT_WIDTH := 500.0    # info panel text width (left column)
 const RIGHT_WIDTH := 440.0   # breakdown text width (right column) - together they fit in 1280 px
 const Advisor = preload("res://scripts/advisor.gd")
+const Defense = preload("res://scripts/sim/defense.gd")
 const HELP := "Left-click / drag: build    Right-click or Esc: cancel tool\nWASD / arrows / middle-drag: move    Wheel: zoom    Space: pause\nHover or click a building to see how it is doing and why.\nClick the numbers in the top bar for a breakdown.\nRed dot = needs a road. Orange dot = short of workers or goods."
 
 var sim
@@ -377,7 +378,10 @@ func _show_info(hover: Vector2i) -> void:
 		_info.text = "\n".join(PackedStringArray(lines))
 	elif sim.in_bounds(hover.x, hover.y):
 		var lines: Array = Advisor.describe_tile(sim, hover)
-		if sim.uid_at(hover) == -1:
+		if view.defense_tool_selected() and sim.uid_at(hover) == -1:
+			lines.append(Defense.explain(sim, hover))
+			lines.append("Map colours: red = no defense, yellow = weak, green = strong.")
+		elif sim.uid_at(hover) == -1:
 			lines.append("")
 			lines.append(HELP)
 		_info.text = "\n".join(PackedStringArray(lines))

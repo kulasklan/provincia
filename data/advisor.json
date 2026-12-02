@@ -13,7 +13,7 @@
     "food_running_out": 88,
     "no_road": 80,
     "immigration_blocked": 75,
-    "idle_workplace": 70,
+    "garrison_unsupplied": 76, "idle_workplace": 70,
     "labor_shortage": 65,
     "storage_full": 60,
     "houses_missing_need": 50,

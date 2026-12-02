@@ -37,10 +37,10 @@
       "description": "Stores 400 more wheat. Without granaries the city holds only 150."
     },
     {
-      "id": "warehouse", "name": "Warehouse", "type": "storage", "storage": { "goods": ["clay", "pottery", "iron", "tools", "firewood"], "capacity": 200 },
+      "id": "warehouse", "name": "Warehouse", "type": "storage", "storage": { "goods": ["clay", "pottery", "iron", "tools", "firewood", "weapons"], "capacity": 200 },
       "cost": 120, "upkeep": 4, "workers": 3,
       "size": [2, 2], "height": 18, "color": "#8b6f4e", "label": "Warehouse", "placement": "single", "sprite": "",
-      "description": "Stores 200 more of each: clay, pottery, iron, tools, firewood. Without one the city holds only 40 of each (60 firewood)."
+      "description": "Stores 200 more of each: clay, pottery, iron, tools, firewood, weapons. Without one the city holds only 40 of each (60 firewood)."
     },
     {
       "id": "woodcutter", "name": "Woodcutter", "type": "producer", "produces": { "firewood": 20 },
@@ -73,7 +73,7 @@
       "id": "smithy", "name": "Smithy", "type": "producer", "consumes": { "iron": 15 }, "produces": { "tools": 15 },
       "cost": 180, "upkeep": 6, "workers": 6,
       "size": [2, 2], "height": 18, "color": "#3e4a5c", "label": "Smithy", "placement": "single", "sprite": "",
-      "description": "Forges 15 iron into 15 tools per month. Tools sell well to traders."
+      "description": "Forges 15 iron into 15 tools per month. Tools sell well to traders. When a garrison needs weapons, it forges those first."
     },
     {
       "id": "theatre", "name": "Theatre", "type": "service", "service": "entertainment", "range": 10,
@@ -98,6 +98,31 @@
       "cost": 250, "upkeep": 8, "workers": 4,
       "size": [2, 2], "height": 24, "color": "#7a4fa0", "label": "Trade", "placement": "single", "sprite": "",
       "description": "Lets you import and export up to 80 goods per month. Set what to trade in the Stores & Trade panel."
+    },
+    {
+      "id": "palisade", "name": "Palisade", "type": "wall", "cost": 8, "upkeep": 0.1, "workers": 0,
+      "size": [1, 1], "height": 12, "color": "#7a5a36", "placement": "line", "sprite": "",
+      "defense": { "kind": "palisade", "radius": 3, "points": 25 },
+      "description": "A wooden wall, built in lines like roads. Roads can't cross it - put a Gate in it. Adds defense within 3 tiles."
+    },
+    {
+      "id": "gate", "name": "Gate", "type": "road", "cost": 40, "upkeep": 0.5, "workers": 0,
+      "size": [1, 1], "height": 18, "color": "#9c7a4c", "label": "Gate", "placement": "single", "sprite": "",
+      "replaces": ["palisade"], "placement_hint": "A Gate must be placed on a Palisade",
+      "defense": { "kind": "palisade", "radius": 3, "points": 25 },
+      "description": "Placed on a Palisade: lets roads through the wall and still counts as wall."
+    },
+    {
+      "id": "watchtower", "name": "Watchtower", "type": "defense", "cost": 120, "upkeep": 3, "workers": 3,
+      "size": [1, 1], "height": 38, "color": "#6e6a5e", "label": "Tower", "placement": "single", "sprite": "",
+      "defense": { "kind": "watchtower", "radius": 8, "points": 30 },
+      "description": "Adds defense within 8 tiles (less when short of workers). Its lookouts will spot raiders early."
+    },
+    {
+      "id": "barracks", "name": "Barracks", "type": "barracks", "cost": 300, "upkeep": 4, "workers": 10,
+      "size": [2, 2], "height": 22, "color": "#7d2e2e", "label": "Barracks", "placement": "single", "sprite": "",
+      "defense": { "kind": "garrison", "radius": 12, "points": 45 },
+      "description": "Houses a garrison of 10 soldiers (they count as workers). Each month it needs wheat, weapons and pay. Adds defense within 12 tiles, scaled by garrison strength."
     }
   ]
 }

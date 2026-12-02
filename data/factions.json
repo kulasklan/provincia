@@ -30,6 +30,7 @@
       "factors": [
         { "type": "need_share", "need": "security", "label": "Guards on the streets", "at_zero": -12, "at_full": 10 },
         { "type": "farmland", "label": "Farmland", "people_per_farm": 80, "at_zero": -10, "at_full": 6 },
+        { "type": "garrison", "label": "A garrison fed, armed and paid", "at_zero": -15, "at_full": 8 },
         { "type": "policy", "policy": "military", "label": "Military spending" }
       ]
     },

@@ -17,6 +17,7 @@ var seasons := {}            # seasons, map tints, harvest curves (data/seasons.
 var river := {}              # yearly river events (data/river.json)
 var factions := {}           # factions, policies, approval effects, reactions (data/factions.json)
 var decisions := {}          # political decision events (data/decisions.json)
+var defense := {}            # defense rating, garrison supply, weapons (data/defense.json)
 
 var progress_path := "user://progress.json"   # tests point this elsewhere
 var settings_path := "user://settings.json"
@@ -95,6 +96,7 @@ func load_all() -> void:
 	for f in factions.get("factions", []):
 		f["_color"] = Color(f.get("color", "#ffffff"))
 	decisions = _load_json("res://data/decisions.json")
+	defense = _load_json("res://data/defense.json")
 
 
 func load_json(path: String) -> Dictionary:

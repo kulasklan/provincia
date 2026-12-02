@@ -4,6 +4,7 @@ extends RefCounted
 ## Factor types and their numbers come from data/factions.json.
 
 const Seasons = preload("res://scripts/sim/seasons.gd")
+const Defense = preload("res://scripts/sim/defense.gd")
 
 
 static func house_wants(h: Dictionary, good: String) -> bool:
@@ -55,7 +56,7 @@ static func _factor(sim, scenario, politics, faction_id: String, f: Dictionary) 
 			var total := 0
 			var ok := 0
 			for b in sim.buildings.values():
-				if sim.type_of(b) in ["road", "house"]:
+				if sim.type_of(b) in ["road", "house", "wall"]:
 					continue
 				total += 1
 				if b["connected"]:
@@ -90,6 +91,21 @@ static func _factor(sim, scenario, politics, faction_id: String, f: Dictionary) 
 			if total <= 0.0:
 				return _result(f, 0.0, "none yet - build a Basilica")
 			return _result(f, minf(total, float(f.get("max", 15))), "staffed prestige buildings")
+		"garrison":
+			var list: Array = Defense.barracks_list(sim)
+			if list.is_empty():
+				return {}
+			var ok := 0
+			var problems := {}
+			for b in list:
+				if Defense.fully_supplied(sim, b):
+					ok += 1
+				for p in Defense.supply_problems(sim, b):
+					problems[String(p).get_slice(" - ", 0)] = true
+			var detail := "%d of %d barracks fed, armed and paid" % [ok, list.size()]
+			if not problems.is_empty():
+				detail += " (soldiers %s)" % ", ".join(PackedStringArray(problems.keys()))
+			return _result(f, _lerp_factor(f, float(ok) / list.size()), detail)
 		"treasury":
 			if sim.funds >= 0:
 				return {}

@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Seasons = preload("res://scripts/sim/seasons.gd")
-## The monthly rules, run in order: workforce -> production -> imports ->
+const Defense = preload("res://scripts/sim/defense.gd")
+## The monthly rules, run in order: workforce -> production -> imports -> garrison ->
 ## supply houses -> exports -> house growth -> budget. `sim` is the CitySim node.
 
 
@@ -49,6 +50,7 @@ static func run(sim) -> void:
 		trade_left = 0.0
 		sim.embargo_months -= 1
 	trade_left = _imports(sim, st, cap, trade_left)
+	Defense.monthly(sim, st)   # soldiers eat and are armed before the houses are supplied
 	_supply_houses(sim, st, houses)
 	_exports(sim, st, trade_left)
 	_grow_houses(sim, st, houses)
@@ -91,7 +93,7 @@ static func _production(sim, st: Dictionary, cap: Dictionary) -> void:
 		var def: Dictionary = sim.def_of(b)
 		if def.get("type", "") != "producer":
 			continue
-		var produces: Dictionary = def.get("produces", {})
+		var produces: Dictionary = Defense.produces_for(sim, b, def)   # a Smithy may forge weapons
 		var consumes: Dictionary = def.get("consumes", {})
 		var rate: float = sim.staff_ratio(b)
 		var mult: float = Seasons.output_mult(sim, b, sim.month)   # harvest season, flood, drought
@@ -128,6 +130,9 @@ static func _production(sim, st: Dictionary, cap: Dictionary) -> void:
 				_add2(st["made_by"], g, b["id"], made)
 		if b["connected"] and rate > 0.0 and mult <= 0.001 and status.begins_with("Working"):
 			status = "Working - nothing to harvest this month"
+		elif status.begins_with("Working") and Defense.makes_weapons(sim, b):
+			status += " - forging weapons for the garrison"
+		b["making"] = produces.keys()
 		b["output"] = rate * mult
 		b["season_mult"] = mult
 		b["status"] = status
@@ -285,4 +290,4 @@ static func _budget(sim, st: Dictionary) -> void:
 	st["tax"] = roundi(tax)
 	st["upkeep"] = roundi(upkeep)
 	st["income"] = roundi(tax + st["trade_in"])
-	st["expense"] = roundi(upkeep + st["trade_out"])
+	st["expense"] = roundi(upkeep + st["trade_out"] + float(st.get("garrison_pay", 0.0)))

@@ -3,6 +3,7 @@ extends Node2D
 ## If a data entry has a valid `sprite` path, that texture is drawn instead of the shape.
 
 const Iso = preload("res://scripts/iso.gd")
+const Defense = preload("res://scripts/sim/defense.gd")
 const BULLDOZE := "bulldoze"
 
 signal tool_changed(tool: String)
@@ -18,6 +19,8 @@ var dragging := false
 var drag_start := Vector2i.ZERO
 var _textures := {}
 var _font: Font
+var _defense_grid := PackedFloat32Array()   # cached ratings for the defense overlay
+var _defense_dirty := true
 
 
 func _ready() -> void:
@@ -27,6 +30,8 @@ func _ready() -> void:
 func set_sim(s) -> void:
 	sim = s
 	sim.map_changed.connect(queue_redraw)
+	sim.map_changed.connect(func(): _defense_dirty = true)
+	sim.stats_changed.connect(func(): _defense_dirty = true)
 
 
 func set_tool(t: String) -> void:
@@ -132,6 +137,7 @@ func _draw() -> void:
 			boxes.append(b)
 	for b in flat:
 		_draw_building(b)
+	_draw_defense_overlay()
 	_draw_flood_zone()
 	_draw_service_reach()
 	boxes.sort_custom(func(a, c): return a["x"] + a["w"] + a["y"] + a["h"] < c["x"] + c["w"] + c["y"] + c["h"])
@@ -150,6 +156,38 @@ func _draw_flood_zone() -> void:
 		for x in sim.width:
 			if sim.tile_in_flood_zone(Vector2i(x, y)):
 				draw_colored_polygon(Iso.footprint(x, y, 1, 1), col)
+
+
+func defense_tool_selected() -> bool:
+	return tool != "" and tool != BULLDOZE and Defense.is_defense_building(tool)
+
+
+## While placing a palisade, gate, watchtower or barracks: every tile coloured by its
+## defense rating, from red (none) through yellow to green (strong).
+func _draw_defense_overlay() -> void:
+	if not defense_tool_selected():
+		return
+	if _defense_dirty or _defense_grid.size() != sim.width * sim.height:
+		_defense_grid = Defense.rating_grid(sim)
+		_defense_dirty = false
+	var cap := float(GameData.defense.get("max_rating", 100))
+	var water: String = GameData.river.get("water_terrain", "water")
+	for y in sim.height:
+		for x in sim.width:
+			var i: int = sim.idx(x, y)
+			if sim.terrain[i] == water:
+				continue
+			var v: float = _defense_grid[i] / cap
+			var col: Color
+			if v <= 0.0:
+				col = Color(0.9, 0.15, 0.1, 0.22)
+			elif v < 0.5:
+				col = Color(0.95, 0.45, 0.1).lerp(Color(0.95, 0.85, 0.2), v * 2.0)
+				col.a = 0.32
+			else:
+				col = Color(0.95, 0.85, 0.2).lerp(Color(0.2, 0.85, 0.3), (v - 0.5) * 2.0)
+				col.a = 0.36
+			draw_colored_polygon(Iso.footprint(x, y, 1, 1), col)
 
 
 func _draw_selection() -> void:

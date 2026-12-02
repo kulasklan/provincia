@@ -1,0 +1,28 @@
+{
+  "max_rating": 100,
+  "rating_labels": [
+    { "from": 0, "label": "No defense" },
+    { "from": 1, "label": "Weak defense" },
+    { "from": 40, "label": "Fair defense" },
+    { "from": 70, "label": "Strong defense" }
+  ],
+  "kinds": {
+    "palisade": { "name": "Palisade", "missing": "no palisade within %d tiles" },
+    "watchtower": { "name": "Watchtower", "missing": "no watchtower within %d tiles", "weak": "watchtower short of workers (%d%%)" },
+    "garrison": { "name": "Garrison", "missing": "no barracks within %d tiles", "weak": "garrison at %d%% strength" }
+  },
+  "garrison": {
+    "supply_per_month": { "food": 10, "weapons": 3 },
+    "pay_per_month": 15,
+    "start_strength": 0.2,
+    "gain_per_month": 0.15,
+    "loss_hungry": 0.2,
+    "loss_unarmed": 0.15,
+    "loss_unpaid": 0.2
+  },
+  "weapons": {
+    "maker": "smithy",
+    "produces": { "weapons": 10 },
+    "reserve_months": 3
+  }
+}
