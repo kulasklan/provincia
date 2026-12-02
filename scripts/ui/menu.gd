@@ -58,6 +58,13 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(spacer)
+	var red_pause := CheckBox.new()
+	red_pause.text = "Red (important) events pause the game"
+	red_pause.tooltip_text = "Off: red events only slow 3x down to 1x. On: they pause the game until you press 1x or Space."
+	red_pause.focus_mode = Control.FOCUS_NONE
+	red_pause.button_pressed = GameData.settings.get("red_events_pause", false)
+	red_pause.toggled.connect(func(on): GameData.set_setting("red_events_pause", on))
+	left.add_child(red_pause)
 	var cont := _button(left, _continue_text())
 	cont.disabled = not SaveSystem.exists()
 	cont.pressed.connect(_continue)

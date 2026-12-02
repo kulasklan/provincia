@@ -10,6 +10,7 @@ const Seasons = preload("res://scripts/sim/seasons.gd")
 
 signal changed
 signal decision(event: Dictionary)
+signal notice(title: String, paragraphs: Array, priority: String)   # e.g. dismissal warning
 
 var sim
 var scenario
@@ -21,7 +22,8 @@ var modifiers := []        # [{"faction", "amount", "months_left", "label"}]
 var flags := {}            # story flags set by decisions (conspiracy chain)
 var used_events := []      # decision ids already shown
 var months := 0            # months played in this scenario
-var next_decision := 0     # month when the next decision may come
+var next_decision := 0     # month when the next decision (yellow/red) may come
+var next_minor := 0        # month when the next minor (green) event may come
 var senate_low_months := 0
 var reactions_done := {}   # reaction keys already applied (once per winter / flood)
 var decisions_enabled := true
@@ -59,7 +61,8 @@ func reset(scenario_data: Dictionary) -> void:
 	flags = {}
 	used_events = []
 	months = 0
-	next_decision = int(GameData.decisions.get("first_after_months", 5))
+	next_decision = int(GameData.decisions.get("first_after_months", 6))
+	next_minor = int(GameData.decisions.get("first_minor_after_months", 3))
 	senate_low_months = 0
 	reactions_done = {}
 	decisions_enabled = scenario_data.get("decisions", true)
@@ -244,6 +247,9 @@ func _check_dismissal() -> void:
 	var fx: Dictionary = _cfg().get("effects", {}).get("senate", {})
 	if approval.get("senate", 50.0) < float(fx.get("dismiss_below", 15)):
 		senate_low_months += 1
+		var warn: Dictionary = _cfg().get("dismissal_warning", {})
+		if senate_low_months == 1 and not warn.is_empty() and not scenario.goals().is_empty():
+			notice.emit(warn.get("title", "Warning"), warn.get("text", []), "red")
 	else:
 		senate_low_months = 0
 	if senate_low_months >= int(fx.get("dismiss_months", 6)) and not scenario.goals().is_empty():
@@ -257,28 +263,50 @@ func dismissal_months_left() -> int:
 
 # ---------- decisions ----------
 
+## Two timers: real decisions (yellow/red) every 8-12 months, minor green events every 4-6.
 func _maybe_decision() -> void:
-	if not decisions_enabled or months < next_decision or scenario.result != "":
+	if not decisions_enabled or scenario.result != "":
 		return
-	var ev := Decisions.pick(sim, self)
-	if ev.is_empty():
-		next_decision = months + 1   # nothing fits right now; try again next month
-		return
-	trigger(ev)
+	var fired := false
+	if months >= next_decision:
+		var ev := Decisions.pick(sim, self, false)
+		if ev.is_empty():
+			next_decision = months + 1   # nothing fits right now; try again next month
+		else:
+			trigger(ev)
+			fired = true
+	if months >= next_minor:
+		if fired:
+			next_minor = months + 1      # never two new events in the same month
+			return
+		var minor := Decisions.pick(sim, self, true)
+		if minor.is_empty():
+			next_minor = months + 1
+		else:
+			trigger(minor)
 
 
 func trigger(ev: Dictionary) -> void:
 	used_events.append(ev["id"])
-	var gap: Array = GameData.decisions.get("interval_months", [4, 7])
+	var minor := Decisions.is_minor(ev)
+	var gap: Array = GameData.decisions.get("minor_interval_months" if minor else "interval_months", [4, 6] if minor else [8, 12])
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%s-%d-gap" % [sim.map_name, months])
-	next_decision = months + rng.randi_range(int(gap[0]), int(gap[1]))
+	rng.seed = hash("%s-%d-gap-%s" % [sim.map_name, months, minor])
+	var next := months + rng.randi_range(int(gap[0]), int(gap[1]))
+	if minor:
+		next_minor = next
+	else:
+		next_decision = next
 	decision.emit(ev)
 
 
-func choose(ev: Dictionary, index: int) -> void:
+## ignored = the deadline passed and the event's default choice happened.
+func choose(ev: Dictionary, index: int, ignored := false) -> void:
 	var choice: Dictionary = ev["choices"][index]
-	Decisions.apply(sim, self, choice.get("effects", {}), "%s: %s" % [ev.get("title", ""), choice.get("label", "")])
+	var label := "%s: %s" % [ev.get("title", ""), choice.get("label", "")]
+	if ignored:
+		label += " (no answer sent)"
+	Decisions.apply(sim, self, choice.get("effects", {}), label)
 	_update_targets()
 	changed.emit()
 	sim.stats_changed.emit()
@@ -373,7 +401,7 @@ func alerts(priorities: Dictionary) -> Array:
 
 func to_dict() -> Dictionary:
 	return {"approval": approval, "trend": trend, "policies": policies, "modifiers": modifiers,
-		"flags": flags, "used_events": used_events, "months": months, "next_decision": next_decision,
+		"flags": flags, "used_events": used_events, "months": months, "next_decision": next_decision, "next_minor": next_minor,
 		"senate_low_months": senate_low_months, "reactions_done": reactions_done,
 		"decisions_enabled": decisions_enabled}
 
@@ -393,6 +421,7 @@ func from_dict(d: Dictionary) -> void:
 	used_events = d.get("used_events", [])
 	months = int(d.get("months", 0))
 	next_decision = int(d.get("next_decision", months + 3))
+	next_minor = int(d.get("next_minor", months + 2))
 	senate_low_months = int(d.get("senate_low_months", 0))
 	reactions_done = d.get("reactions_done", {})
 	decisions_enabled = d.get("decisions_enabled", true)

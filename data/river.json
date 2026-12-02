@@ -9,7 +9,7 @@
       "id": "calm", "weight": 40, "name": "Calm year"
     },
     {
-      "id": "good_flood", "weight": 25, "name": "Good flood",
+      "id": "good_flood", "weight": 25, "name": "Good flood", "priority": "green",
       "harvest_bonus": 0.5, "duration_months": 12,
       "alert": "Good flood expected in spring: farms near the river will harvest more",
       "warning": [
@@ -19,7 +19,7 @@
       "happened": "The river rose gently and fell back, leaving rich mud behind. Farms near the river will harvest 50% more this year."
     },
     {
-      "id": "bad_flood", "weight": 20, "name": "Great flood",
+      "id": "bad_flood", "weight": 20, "name": "Great flood", "priority": "red",
       "destroy_chance": 0.35,
       "alert": "Great flood expected in spring: %d buildings stand in the flood zone",
       "warning": [
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "drought", "weight": 15, "name": "Drought",
+      "id": "drought", "weight": 15, "name": "Drought", "priority": "red",
       "harvest_mult": 0.6, "duration_months": 12,
       "alert": "Drought expected: harvests will be 40% smaller this year",
       "warning": [

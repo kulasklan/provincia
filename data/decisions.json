@@ -1,10 +1,21 @@
 {
-  "first_after_months": 5,
-  "interval_months": [4, 7],
+  "first_after_months": 6,
+  "interval_months": [8, 12],
+  "first_minor_after_months": 3,
+  "minor_interval_months": [4, 6],
   "modifier_months": 12,
+  "inbox": {
+    "max_cards": 5,
+    "max_cards_with_window_open": 1,
+    "default_expires_months": { "green": 4, "yellow": 4, "red": 5 },
+    "info_expires_months": { "green": 4, "yellow": 6, "red": 8 },
+    "story_default_priority": "red",
+    "slow_to_speed_on_red": 1
+  },
   "events": [
     {
       "id": "grain_shortage", "title": "Empty Bins", "weight": 4,
+      "priority": "yellow", "expires_in_months": 3, "default_choice": 0,
       "conditions": { "min_population": 40, "season": ["winter", "spring"], "stock_below": { "food": 80 } },
       "text": [
         "The granary steward came to me at dawn, hat in hand. The bins are nearly bare, and the women at the market have started counting loaves aloud so everyone can hear.",
@@ -18,6 +29,7 @@
     },
     {
       "id": "merchant_guild", "title": "The Merchants' Guild", "weight": 3,
+      "priority": "yellow", "expires_in_months": 4, "default_choice": 2,
       "conditions": { "min_population": 60 },
       "text": [
         "A delegation of traders in their best cloaks: they want the main road paved in stone, \"for the dignity of the province, and the axles of our carts.\"",
@@ -31,6 +43,7 @@
     },
     {
       "id": "veterans_land", "title": "Old Soldiers Want Land", "weight": 3,
+      "priority": "yellow", "expires_in_months": 4, "default_choice": 2,
       "conditions": { "min_population": 50 },
       "text": [
         "Twenty veterans of the Danube legions stand outside my door. They were promised land on discharge. The promise was signed in Rome; the land, apparently, is my problem.",
@@ -44,6 +57,7 @@
     },
     {
       "id": "inspector", "title": "An Inspector from Rome", "weight": 3,
+      "priority": "red", "expires_in_months": 4, "default_choice": 1,
       "conditions": { "min_months": 8 },
       "text": [
         "An inspector has arrived \"to assess the province's needs.\" He is polite, well dressed, and asks a great many questions about my letters to friends in Rome.",
@@ -57,6 +71,7 @@
     },
     {
       "id": "harvest_festival", "title": "Harvest Festival", "weight": 3,
+      "priority": "yellow", "expires_in_months": 3, "default_choice": 2,
       "conditions": { "season": ["autumn"], "stock_above": { "food": 200 }, "min_population": 40 },
       "text": [
         "The harvest is in and the granaries smell of dust and bread. The people ask for a festival to thank the gods of the field.",
@@ -70,6 +85,7 @@
     },
     {
       "id": "bandits", "title": "Bandits on the Coast Road", "weight": 3,
+      "priority": "yellow", "expires_in_months": 4, "default_choice": 2,
       "conditions": { "min_population": 50 },
       "text": [
         "Three wagons robbed in a month on the coast road. The traders want soldiers; the soldiers want pay; the bandits, I am told, want only to be left alone with our goods."
@@ -82,6 +98,7 @@
     },
     {
       "id": "physician", "title": "A Greek Physician", "weight": 2,
+      "priority": "green", "expires_in_months": 4, "default_choice": null,
       "conditions": { "min_population": 80 },
       "text": [
         "A physician from Thessalonica has arrived with a mule, two slaves and a great many opinions about our water. He offers to stay, for a salary."
@@ -93,6 +110,7 @@
     },
     {
       "id": "naso_loan", "title": "A Friendly Letter", "weight": 4,
+      "priority": "red", "expires_in_months": 5, "default_choice": 1,
       "conditions": { "min_months": 12, "not_flag": "naso_loan_answered" },
       "text": [
         "A letter from Senator Tiberius Opsius Naso himself, warm as a summer bath. He has heard of my \"difficulties\" and offers a private loan of 400 denarii, \"between friends, with no hurry to repay.\"",
@@ -106,6 +124,7 @@
     },
     {
       "id": "naso_debt", "title": "The Loan Comes Due", "weight": 6,
+      "priority": "red", "expires_in_months": 4, "default_choice": 2,
       "conditions": { "flag": "took_naso_loan", "min_months": 22, "not_flag": "naso_debt_settled" },
       "text": [
         "\"No hurry to repay\" lasted ten months. Naso's freedman stands in my hall with a wax tablet: 500 denarii, at once, or the Senate will hear how the governor of the frontier lives on borrowed silver.",
@@ -119,6 +138,7 @@
     },
     {
       "id": "missing_wagons", "title": "Missing Supply Wagons", "weight": 3,
+      "priority": "red", "expires_in_months": 5, "default_choice": 1,
       "conditions": { "min_months": 10, "not_flag": "wagons_answered" },
       "text": [
         "A clerk from the quartermaster's office, white with fear: the twelve supply wagons Rome promised us this year were loaded, sealed and sent. They never arrived. Their cargo was sold in Aquileia.",
@@ -132,6 +152,7 @@
     },
     {
       "id": "tax_collector", "title": "A Crooked Tax Collector", "weight": 3,
+      "priority": "yellow", "expires_in_months": 4, "default_choice": 1,
       "conditions": { "min_population": 100 },
       "text": [
         "My best tax collector has been skimming one coin in ten. He came to us with a glowing recommendation - from an office in Rome I am learning to distrust."
@@ -144,6 +165,7 @@
     },
     {
       "id": "flood_refugees", "title": "Refugees from Downstream", "weight": 6,
+      "priority": "red", "expires_in_months": 3, "default_choice": 2,
       "conditions": { "recent_river": "bad_flood", "min_population": 30 },
       "text": [
         "The same flood that struck us drowned three villages downstream. Their people stand at our gates with what they could carry.",
@@ -157,6 +179,7 @@
     },
     {
       "id": "temple", "title": "The Priests Ask for a Temple", "weight": 2,
+      "priority": "yellow", "expires_in_months": 4, "default_choice": 2,
       "conditions": { "min_population": 80 },
       "text": [
         "The priests of the old river shrine ask for a proper temple, \"so the gods do not think this a town of goatherds.\" The augur adds, helpfully, that the gods have been known to send floods."
@@ -169,6 +192,7 @@
     },
     {
       "id": "grain_speculators", "title": "Grain Speculators", "weight": 5,
+      "priority": "yellow", "expires_in_months": 3, "default_choice": 1,
       "conditions": { "river_effect": "drought" },
       "text": [
         "With the drought, three merchant houses have bought up the private grain and doubled its price. The bakers are furious. The merchants call it \"the wisdom of the market.\""
@@ -181,6 +205,7 @@
     },
     {
       "id": "cold_hearths", "title": "Cold Hearths", "weight": 5,
+      "priority": "yellow", "expires_in_months": 2, "default_choice": 2,
       "conditions": { "season": ["winter"], "stock_below": { "firewood": 20 }, "min_population": 40 },
       "text": [
         "The woodpiles are gone and the frost has reached the lower town. Last night an old man froze in his bed.",
@@ -194,9 +219,11 @@
     },
     {
       "id": "envoys", "title": "Envoys from Beyond the River", "weight": 3,
+      "priority": "yellow", "expires_in_months": 3, "default_choice": 2,
       "conditions": { "min_months": 6, "min_population": 50 },
       "text": [
-        "Three riders with painted shields wait at the ford. Their chief offers peace for a gift - or trade, if we have anything worth trading. My veterans have their hands on their swords."
+        "Three riders with painted shields wait at the ford. Their chief offers peace for a gift - or trade, if we have anything worth trading. My veterans have their hands on their swords.",
+        "If I send no answer, the riders will simply set up their stalls by the ford and start trading."
       ],
       "choices": [
         { "label": "Pay for peace", "effects": { "funds": -150, "factions": { "veterans": -8, "merchants": 6 } } },
@@ -206,6 +233,7 @@
     },
     {
       "id": "census", "title": "The Census Officials", "weight": 2,
+      "priority": "yellow", "expires_in_months": 4, "default_choice": 0,
       "conditions": { "min_months": 18, "min_population": 100 },
       "text": [
         "The census officials want our numbers. Tribute is set by the census. A smaller number would mean a smaller tribute - and, if discovered, a much larger problem."
@@ -217,6 +245,7 @@
     },
     {
       "id": "informer_talks", "title": "The Informer Talks", "weight": 6,
+      "priority": "red", "expires_in_months": 4, "default_choice": 0,
       "conditions": { "flag": "informer", "min_months": 20, "not_flag": "informer_done" },
       "text": [
         "The tax collector has decided he likes breathing more than he likes his patrons. He names a clerk in Naso's household who pays men like him to bleed frontier provinces dry - so that their governors fail, and their contracts can be sold to friends."
@@ -228,6 +257,7 @@
     },
     {
       "id": "name_in_ledger", "title": "A Name in the Ledger", "weight": 8,
+      "priority": "red", "expires_in_months": 5, "default_choice": 1,
       "conditions": { "flag": "investigated", "min_months": 28, "not_flag": "ledger_done" },
       "text": [
         "My men have traced the stolen wagons to a warehouse in Aquileia. The ledger there lists every sale, and every payment, in a neat clerk's hand. Every payment goes to the same house: Senator Tiberius Opsius Naso.",
@@ -237,6 +267,67 @@
         { "label": "Send the ledger to your allies in Rome", "effects": { "factions": { "senate": 8, "plebs": 6 }, "flag": "ledger_done" } },
         { "label": "Keep it, and wait for the right moment", "effects": { "factions": { "senate": 3 }, "flag": "ledger_done" } },
         { "label": "Sell it back to Naso", "effects": { "funds": 500, "factions": { "plebs": -8, "veterans": -6 }, "flag": "ledger_done" } }
+      ]
+    },
+    {
+      "id": "traveller_gift", "title": "A Generous Traveller", "weight": 3,
+      "priority": "green", "expires_in_months": 4, "default_choice": null,
+      "conditions": { "min_population": 20 },
+      "text": [
+        "A wool merchant from Aquileia, stopping for the night, was so pleased with our well water that he left a purse \"for the town\". He did not say which part of the town."
+      ],
+      "choices": [
+        { "label": "Put it in the treasury", "effects": { "funds": 60 } },
+        { "label": "Give it to the shrine, in his name", "effects": { "factions": { "plebs": 4 } } }
+      ]
+    },
+    {
+      "id": "senator_compliment", "title": "A Kind Word from Rome", "weight": 3,
+      "priority": "green", "expires_in_months": 4, "default_choice": null,
+      "conditions": { "min_months": 4 },
+      "text": [
+        "Senator Gaius Vettius Rufus, passing through on his way to the coast, wrote a kind line about our little town in his travel letters. Not every senator is Naso.",
+        "A reply would be polite. A gift would be remembered."
+      ],
+      "choices": [
+        { "label": "Send a gracious reply", "effects": { "factions": { "senate": 3 } } },
+        { "label": "Send a reply and a gift of pottery", "effects": { "factions": { "senate": 6 }, "goods": { "pottery": -10 } } }
+      ]
+    },
+    {
+      "id": "wandering_poet", "title": "A Wandering Poet", "weight": 2,
+      "priority": "green", "expires_in_months": 3, "default_choice": null,
+      "conditions": { "min_population": 40 },
+      "text": [
+        "A thin poet with a borrowed lyre offers to compose verses about our town, in exchange for supper. He has already rhymed \"province\" with something unfortunate."
+      ],
+      "choices": [
+        { "label": "Feed him and let him perform", "effects": { "factions": { "plebs": 3 }, "goods": { "food": -10 } } },
+        { "label": "Pay him to perform at the market", "effects": { "factions": { "merchants": 3, "plebs": 2 }, "funds": -20 } }
+      ]
+    },
+    {
+      "id": "old_centurion", "title": "An Old Centurion's Advice", "weight": 2,
+      "priority": "green", "expires_in_months": 4, "default_choice": null,
+      "conditions": { "min_population": 30 },
+      "text": [
+        "A grey-haired centurion, long retired, has opinions on our watch posts and would like to share all of them. Some are even good."
+      ],
+      "choices": [
+        { "label": "Listen over a cup of wine", "effects": { "factions": { "veterans": 3 } } },
+        { "label": "Give him a post training the watch", "effects": { "factions": { "veterans": 6 }, "funds": -40 } }
+      ]
+    },
+    {
+      "id": "great_catch", "title": "A Great Catch", "weight": 2,
+      "priority": "green", "expires_in_months": 3, "default_choice": null,
+      "conditions": { "min_population": 30, "season": ["spring", "summer", "autumn"] },
+      "text": [
+        "The fishermen pulled in more than their boats could carry. They offer the surplus to the city stores at a fair price - or they could simply sell it in the market."
+      ],
+      "choices": [
+        { "label": "Buy it for the stores", "effects": { "funds": -25, "goods": { "food": 40 } } },
+        { "label": "Let them sell it in the market", "effects": { "factions": { "plebs": 2, "merchants": 2 } } }
       ]
     }
   ]

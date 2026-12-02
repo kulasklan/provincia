@@ -12,10 +12,15 @@ static func find(id: String) -> Dictionary:
 	return {}
 
 
-static func eligible(sim, pol) -> Array:
+## Green events are minor and optional; they come on their own, more frequent timer.
+static func is_minor(e: Dictionary) -> bool:
+	return e.get("priority", "yellow") == "green"
+
+
+static func eligible(sim, pol, minor := false) -> Array:
 	var out := []
 	for e in GameData.decisions.get("events", []):
-		if pol.used_events.has(e.get("id", "")):
+		if pol.used_events.has(e.get("id", "")) or is_minor(e) != minor:
 			continue
 		if conditions_met(sim, pol, e.get("conditions", {})):
 			out.append(e)
@@ -23,12 +28,12 @@ static func eligible(sim, pol) -> Array:
 
 
 ## A weighted pick among eligible events; repeatable for the same map and month.
-static func pick(sim, pol) -> Dictionary:
-	var list := eligible(sim, pol)
+static func pick(sim, pol, minor := false) -> Dictionary:
+	var list := eligible(sim, pol, minor)
 	if list.is_empty():
 		return {}
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%s-%d-decision" % [sim.map_name, sim.year * 12 + sim.month])
+	rng.seed = hash("%s-%d-decision-%s" % [sim.map_name, sim.year * 12 + sim.month, minor])
 	var total := 0.0
 	for e in list:
 		total += float(e.get("weight", 1))

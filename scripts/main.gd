@@ -4,7 +4,7 @@ extends Node2D
 
 const Iso = preload("res://scripts/iso.gd")
 const SaveSystem = preload("res://scripts/save_system.gd")
-const Decisions = preload("res://scripts/sim/decisions.gd")
+const Inbox = preload("res://scripts/inbox.gd")
 const Seasons = preload("res://scripts/sim/seasons.gd")
 const MENU_SCENE := "res://scenes/Menu.tscn"
 
@@ -28,6 +28,7 @@ const REQUIRED_NODES := {
 @onready var dialogue = get_node_or_null("Dialogue")
 @onready var politics = get_node_or_null("Politics")
 
+var inbox   # created in code (not in Main.tscn), so the editor can't lose it
 var _speed_before_dialogue := 1
 var _tint: CanvasModulate
 var _ready_ok := false
@@ -75,12 +76,20 @@ func _ready() -> void:
 	_tint = CanvasModulate.new()   # season colour over the map (the HUD is not affected)
 	add_child(_tint)
 	view.set_sim(sim)
+	inbox = Inbox.new()
+	inbox.name = "Inbox"
+	add_child(inbox)
+	inbox.setup(sim, politics, scenario)   # first, so deadlines tick before new messages arrive
 	scenario.setup(sim)
 	politics.setup(sim, scenario)
 	hud.setup(sim, view, scenario, self)
 	scenario.story.connect(_on_story)
-	politics.decision.connect(_on_decision)
-	sim.story.connect(func(title, paragraphs): _on_story(title, paragraphs, "event"))
+	# Events during play go to the inbox; the game keeps running.
+	politics.decision.connect(inbox.add_decision)
+	politics.notice.connect(inbox.add_story)
+	scenario.notice.connect(inbox.add_story)
+	sim.story.connect(inbox.add_story)
+	inbox.arrived.connect(_on_inbox_arrived)
 	sim.stats_changed.connect(func(): _tint.color = Seasons.tint(sim.month))
 	dialogue.opened.connect(_on_dialogue_opened)
 	dialogue.all_closed.connect(_on_dialogue_closed)
@@ -153,22 +162,16 @@ func _on_story(title: String, paragraphs: Array, kind: String) -> void:
 	dialogue.open(title, paragraphs, buttons)
 
 
-## A political decision: one button per choice, with its trade-offs spelled out.
-func _on_decision(ev: Dictionary) -> void:
-	var buttons := []
-	var choices: Array = ev.get("choices", [])
-	for i in choices.size():
-		var c: Dictionary = choices[i]
-		var effects: Dictionary = c.get("effects", {})
-		var hint: String = Decisions.hint(effects)
-		var reason: String = Decisions.blocked_reason(sim, effects)
-		var text: String = c.get("label", "?")
-		if hint != "":
-			text += "      (%s)" % hint
-		if reason != "":
-			text += "  - %s" % reason
-		buttons.append([text, func(): politics.choose(ev, i), reason])
-	dialogue.open(ev.get("title", "Decision"), ev.get("text", []), buttons, true)
+## A red card slows 3x down to 1x (or pauses, if the player chose that in the menu).
+func _on_inbox_arrived(item: Dictionary) -> void:
+	if item.get("priority", "") != "red" or dialogue.is_open():
+		return
+	if GameData.settings.get("red_events_pause", false):
+		sim.set_speed(0)
+	else:
+		var slow := int(GameData.decisions.get("inbox", {}).get("slow_to_speed_on_red", 1))
+		if sim.speed > slow:
+			sim.set_speed(slow)
 
 
 func _on_dialogue_opened() -> void:

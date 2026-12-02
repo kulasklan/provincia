@@ -36,6 +36,7 @@ func _initialize() -> void:
 	test_advisor()
 	test_seasons_and_river()
 	test_factions(scene.get_node("Politics"))
+	test_inbox(scene)
 	# Exercise the HUD text for every building and the trade window (catches UI script errors).
 	var hud = scene.get_node("HUD")
 	for b in sim.buildings.values():
@@ -271,12 +272,12 @@ func test_seasons_and_river() -> void:
 		sim.place("house", t.x, t.y)
 	var before: int = sim.buildings.size()
 	var popups := []
-	var on_story := func(title, _p): popups.append(title)
+	var on_story := func(title, _p, priority): popups.append("%s (%s)" % [title, priority])
 	sim.story.connect(on_story)
 	sim.river_schedule = {str(sim.year + 1): "bad_flood"}
 	_ticks(12)   # December -> Ianuarius: the warning
 	check(sim.river_forecast == "bad_flood", "flood announced one season ahead")
-	check(popups.size() >= 1, "warning popup shown")
+	check(popups.size() >= 1 and popups[0].contains("(red)"), "flood warning sent as a red card")
 	var Advisor = load("res://scripts/advisor.gd")
 	var alert_text := ""
 	for a in Advisor.alerts(sim, scenario):
@@ -437,6 +438,147 @@ func test_factions(pol) -> void:
 	_town_for_politics()
 	check(SaveSystem.load_into(sim, scenario, TEST_SAVE) == "", "load politics")
 	check(is_equal_approx(pol.approval["veterans"], 77.0) and pol.flags.has("investigated") and pol.option("military")["id"] == "high", "politics restored")
+
+
+func test_inbox(scene) -> void:
+	var pol = scene.get_node("Politics")
+	var inbox = scene.inbox
+	var Decisions = load("res://scripts/sim/decisions.gd")
+	while scene.dialogue.is_open():   # the intro window from startup
+		scene.dialogue._on_button(null)
+
+	# Every event says how important it is, when it expires and what happens if ignored.
+	var greens := 0
+	for e in gd.decisions["events"]:
+		var p: String = e.get("priority", "")
+		check(["green", "yellow", "red"].has(p), "priority set: " + e["id"])
+		check(int(e.get("expires_in_months", 0)) > 0, "expires_in_months set: " + e["id"])
+		check(e.has("default_choice"), "default_choice set: " + e["id"])
+		if p == "green":
+			greens += 1
+			check(e["default_choice"] == null, "green events have no default (they just expire): " + e["id"])
+		else:
+			var d = e.get("default_choice")
+			check(d != null and int(d) >= 0 and int(d) < e["choices"].size(), "default choice exists: " + e["id"])
+	check(greens >= 5, "at least 5 minor green events (%d)" % greens)
+
+	# Frequency: real decisions 8-12 months apart, green ones at least 4 apart. Nobody answers.
+	_town_for_politics()
+	var major := []
+	var minor := []
+	var log_event := func(ev): (minor if Decisions.is_minor(ev) else major).append(pol.months)
+	pol.decision.connect(log_event)
+	for i in 72:
+		sim.stock["food"] = maxf(sim.stock["food"], 300.0)
+		sim.monthly_tick()
+	pol.decision.disconnect(log_event)
+	print("  decisions at months %s, minor events at %s" % [str(major), str(minor)])
+	check(major.size() >= 4 and minor.size() >= 6, "events keep coming over 6 years (%d decisions, %d minor)" % [major.size(), minor.size()])
+	for k in range(1, major.size()):
+		check(major[k] - major[k - 1] >= 8, "decisions at least 8 months apart")
+	for k in range(1, minor.size()):
+		check(minor[k] - minor[k - 1] >= 4, "minor events at least 4 months apart")
+	check(not major.is_empty() and major[0] >= 6, "first decision not before month 6")
+
+	# Arrival: the game keeps running; red slows 3x to 1x, or pauses if the player chose that.
+	_town_for_politics()
+	if scene.dialogue.is_open():
+		print("  open window: " + scene.dialogue._title.text)
+	while scene.dialogue.is_open():
+		scene.dialogue._on_button(null)
+	sim.set_speed(3)
+	pol.trigger(Decisions.find("merchant_guild"))
+	check(sim.speed == 3 and inbox.items.size() == 1, "a yellow card arrives without stopping the game")
+	inbox.add_story("Raiders", ["They came at night."], "red")
+	check(sim.speed == 1, "a red card slows 3x to 1x")
+	gd.settings["red_events_pause"] = true
+	inbox.add_story("Fever", ["A fever."], "red")
+	check(sim.speed == 0, "with the setting on, a red card pauses")
+	gd.settings["red_events_pause"] = false
+	sim.set_speed(0)
+
+	# Cards: red first; at most 5 shown, the rest in "+N more".
+	for i in 5:
+		inbox.add_story("Note %d" % i, ["Some news."], "green")
+	var hud = scene.get_node("HUD")
+	hud._set_side("")
+	hud.close_breakdown()
+	hud._inbox_panel.refresh()
+	var cards := 0
+	var more := ""
+	for c in hud._inbox_panel.get_children():
+		if c is Button:
+			more = c.text
+		elif not c.is_queued_for_deletion():
+			cards += 1
+	check(cards == 5 and more == "+3 more", "5 cards and a counter (%d cards, '%s')" % [cards, more])
+	check(inbox.sorted_items()[0]["priority"] == "red", "red cards first")
+	var guild: Dictionary = {}
+	for it in inbox.items:
+		if it["event_id"] == "merchant_guild":
+			guild = it
+	check(inbox.default_text(guild).contains("Refuse. The roads are fine.") and inbox.default_text(guild).contains("Merchants -8"), "card says what happens if ignored: " + inbox.default_text(guild))
+	check(inbox.deadline_text(guild) == "4 months left", "deadline shown (%s)" % inbox.deadline_text(guild))
+	hud._inbox_detail.open(guild["id"])
+	var buttons := 0
+	for c in hud._inbox_detail._choices.get_children():
+		if not c.is_queued_for_deletion():
+			buttons += 1
+	check(hud._inbox_detail.is_open() and buttons == 3, "clicking a card opens the event with its choices (%d)" % buttons)
+	hud._inbox_detail._on_close()
+	check(not inbox.find(guild["id"]).is_empty(), "'Decide later' keeps the card")
+
+	# Save and load keep the cards.
+	check(SaveSystem.save(sim, scenario, TEST_SAVE) == "", "save inbox")
+	var count: int = inbox.items.size()
+	inbox.clear()
+	check(SaveSystem.load_into(sim, scenario, TEST_SAVE) == "", "load inbox")
+	check(inbox.items.size() == count and inbox.months_left(inbox.find(guild["id"])) == 4, "inbox restored with deadlines")
+
+	# Ignored decision: after the deadline the default happens, labelled in the Why? list.
+	var m0: float = pol.approval["merchants"]
+	_ticks(4)
+	check(inbox.find(guild["id"]).is_empty(), "card gone after the deadline")
+	var labels := ""
+	for m in pol.modifiers:
+		labels += m["label"] + "; "
+	check(labels.contains("Refuse. The roads are fine. (no answer sent)"), "default outcome applied and explained (%s)" % labels)
+	check(pol.approval["merchants"] < m0, "Merchants angry about the ignored request")
+	check("\n".join(PackedStringArray(pol.explain("merchants")["lines"])).contains("no answer sent"), "Why? shows the ignored decision")
+
+	# Ignored green event: it just expires, nothing happens.
+	pol.trigger(Decisions.find("traveller_gift"))
+	var funds0: float = sim.funds
+	var gift_id: int = inbox.items[-1]["id"]
+	inbox.dismiss(gift_id)
+	check(inbox.find(gift_id).is_empty(), "green card can be turned down")
+	pol.trigger(Decisions.find("great_catch"))
+	var catch_id: int = inbox.items[-1]["id"]
+	sim.stock["food"] = 300.0
+	_ticks(3)
+	check(inbox.find(catch_id).is_empty(), "green card expires")
+	labels = ""
+	for m in pol.modifiers:
+		labels += m["label"] + "; "
+	check(not labels.contains("A Great Catch") and not labels.contains("Generous Traveller"), "expired green events change nothing")
+	print("  funds before/after ignoring green events: %d / %d" % [funds0, sim.funds])
+
+	# Answering from the card applies the choice.
+	pol.trigger(Decisions.find("veterans_land"))
+	var vet_id: int = inbox.items[-1]["id"]
+	var v0: float = pol.approval["veterans"]
+	inbox.choose(vet_id, 0)
+	check(inbox.find(vet_id).is_empty() and pol.approval["veterans"] >= v0 + 14.0, "choosing on the card applies it")
+
+	# Scenario events and warnings become cards, not popups.
+	scenario.start("res://data/scenarios/winter_border.json")
+	sim.set_speed(0)
+	_ticks(4)
+	var titles := ""
+	for it in inbox.items:
+		titles += "%s (%s); " % [it["title"], it["priority"]]
+	check(titles.contains("A Letter from Aulus (red)"), "scenario story event arrives as a red card (%s)" % titles)
+	check(not scene.dialogue.is_open(), "no blocking window during play" + ((": " + scene.dialogue._title.text) if scene.dialogue.is_open() else ""))
 
 
 func check(ok: bool, what: String) -> void:

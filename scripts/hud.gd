@@ -5,6 +5,8 @@ extends CanvasLayer
 
 const TradePanel = preload("res://scripts/trade_panel.gd")
 const FactionsPanel = preload("res://scripts/ui/factions_panel.gd")
+const InboxPanel = preload("res://scripts/ui/inbox_panel.gd")
+const InboxDetail = preload("res://scripts/ui/inbox_detail.gd")
 const LEFT_WIDTH := 500.0    # info panel text width (left column)
 const RIGHT_WIDTH := 440.0   # breakdown text width (right column) - together they fit in 1280 px
 const Advisor = preload("res://scripts/advisor.gd")
@@ -40,6 +42,8 @@ var _factions_panel: PanelContainer
 var _factions_button: Button
 var _side := ""          # right-column window: "", "trade" or "factions"
 var _side_before := ""   # restored when the breakdown closes
+var _inbox_panel: VBoxContainer
+var _inbox_detail: CenterContainer
 var _pinned_uid := -1
 var _refresh_pending := false
 
@@ -76,6 +80,9 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if _inbox_detail.is_open():
+			_inbox_detail.close()
+			return
 		pin(-1)
 		close_breakdown()
 
@@ -183,6 +190,9 @@ func _build_ui() -> void:
 	right.offset_top = 48
 	right.offset_right = -8
 	right.add_theme_constant_override("separation", 6)
+	_inbox_panel = InboxPanel.new()   # message cards: newest events, above the alerts
+	right.add_child(_inbox_panel)
+	_inbox_panel.setup(main.inbox, func(id): _inbox_detail.open(id))
 	_alerts_panel = PanelContainer.new()
 	right.add_child(_alerts_panel)
 	_alerts_box = VBoxContainer.new()
@@ -224,6 +234,11 @@ func _build_ui() -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close.pressed.connect(close_breakdown)
 	_breakdown.visible = false
+
+	# Full text of a message, opened from its card. Doesn't pause or dim the game.
+	_inbox_detail = InboxDetail.new()
+	add_child(_inbox_detail)
+	_inbox_detail.setup(main.inbox, sim)
 
 	_msg = Label.new()
 	add_child(_msg)
@@ -288,6 +303,7 @@ func _set_side(panel: String) -> void:
 		_trade_panel.refresh()
 	if _factions_panel.visible:
 		_factions_panel.refresh()
+	_inbox_panel.set_compact(_side != "" or _breakdown.visible)
 
 
 func _select(id: String) -> void:
@@ -312,6 +328,7 @@ func show_breakdown(kind: String, _anchor = null) -> void:
 	_alerts_panel.visible = false
 	_trade_panel.visible = false
 	_factions_panel.visible = false
+	_inbox_panel.set_compact(true)
 	_refresh_breakdown()
 
 
@@ -397,6 +414,7 @@ func _refresh() -> void:
 		if id != view.BULLDOZE:
 			_tool_buttons[id].visible = sim.is_allowed(id)
 	_refresh_goals()
+	_inbox_panel.set_compact(_side != "" or _breakdown.visible)
 	_refresh_alerts()
 	_refresh_breakdown()
 	if _trade_panel.visible:

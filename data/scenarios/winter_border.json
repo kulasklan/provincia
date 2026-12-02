@@ -18,7 +18,7 @@
   ],
   "events": [
     {
-      "month": 4,
+      "month": 4, "priority": "red",
       "title": "A Letter from Aulus",
       "text": [
         "Aulus Pinarius writes again, in a hurry this time, the ink smudged.",
@@ -27,7 +27,7 @@
       ]
     },
     {
-      "month": 8, "type": "embargo", "months": 10,
+      "month": 8, "priority": "red", "type": "embargo", "months": 10,
       "title": "The Passes Close",
       "text": [
         "Snow has buried the mountain passes. No trader will reach us until the thaw.",
@@ -35,7 +35,7 @@
       ]
     },
     {
-      "month": 13, "type": "raid", "fraction": 0.4, "factions": { "veterans": -8, "plebs": -5 },
+      "month": 13, "priority": "red", "type": "raid", "fraction": 0.4, "factions": { "veterans": -8, "plebs": -5 },
       "title": "Raiders at the Stores",
       "text": [
         "Riders came out of the night from beyond the river, set fire to the store sheds and were gone before the watch could form up.",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "month": 19, "type": "plague", "fraction": 0.25, "factions": { "plebs": -8 },
+      "month": 19, "priority": "red", "type": "plague", "fraction": 0.25, "factions": { "plebs": -8 },
       "title": "Fever in the Lower Town",
       "text": [
         "A fever has come with the thaw. The physicians burn herbs and boil the well water, but the sick houses fill faster than they empty.",
@@ -51,7 +51,7 @@
       ]
     },
     {
-      "month": 24,
+      "month": 24, "priority": "red",
       "title": "The Strongbox",
       "text": [
         "Aulus is dead: an accident on the coast road, they say. But my men found the strongbox where he said it would be.",
@@ -60,7 +60,7 @@
       ]
     },
     {
-      "month": 28, "type": "funds", "amount": -600, "factions": { "senate": -5 },
+      "month": 28, "priority": "red", "type": "funds", "amount": -600, "factions": { "senate": -5 },
       "title": "The Senate's Audit",
       "text": [
         "An auditor arrives, sent by Naso's friends. He finds \"irregularities\" in every ledger and fines the province before he has even unpacked.",
@@ -68,7 +68,7 @@
       ]
     },
     {
-      "month": 36, "type": "raid", "fraction": 0.3, "goods": ["food"], "factions": { "veterans": -6, "plebs": -4 },
+      "month": 36, "priority": "red", "type": "raid", "fraction": 0.3, "goods": ["food"], "factions": { "veterans": -6, "plebs": -4 },
       "title": "Hungry Neighbours",
       "text": [
         "Another hard winter beyond the river, and the raiders come for bread this time, not plunder.",

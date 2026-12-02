@@ -19,6 +19,10 @@ var factions := {}           # factions, policies, approval effects, reactions (
 var decisions := {}          # political decision events (data/decisions.json)
 
 var progress_path := "user://progress.json"   # tests point this elsewhere
+var settings_path := "user://settings.json"
+
+# Player options, remembered between sessions.
+var settings := {"red_events_pause": false}
 
 # Set by the menu before switching to the game scene.
 var current_scenario_path := ""
@@ -27,6 +31,23 @@ var load_on_start := false
 
 func _ready() -> void:
 	load_all()
+	load_settings()
+
+
+func load_settings() -> void:
+	if not FileAccess.file_exists(settings_path):
+		return
+	var parsed = JSON.parse_string(FileAccess.open(settings_path, FileAccess.READ).get_as_text())
+	if typeof(parsed) == TYPE_DICTIONARY:
+		for k in parsed:
+			settings[k] = parsed[k]
+
+
+func set_setting(key: String, value) -> void:
+	settings[key] = value
+	var f := FileAccess.open(settings_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(settings, "\t"))
 
 
 func load_all() -> void:

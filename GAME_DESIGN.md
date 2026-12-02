@@ -83,6 +83,18 @@ The governor answers to people, not only to numbers.
 - Factions react to seasons and the river: a hungry or cold winter, full granaries before winter,
   a great flood survived with or without losses, a good flood, a drought.
 
+### Message inbox (how events reach the player)
+Decisions and story events never stop the game. They arrive as small cards on the right side
+(subject + one-line preview) and slide in from the right; clicking a card opens the full text and choices.
+- **Green**: optional (a traveller's gift, a kind word from a senator). Ignored, it simply expires.
+- **Yellow**: a decision with a deadline ("3 months left"). Ignored, its default outcome happens; the card says which.
+- **Red**: important (Senator Naso's chain, floods, raids, dismissal warning). Pulses; slows 3x to 1x.
+  A menu option makes red events pause the game instead (off by default).
+- At most 5 cards are shown; the rest collapse into "+N more".
+- Decisions come every 8–12 months, minor green events every 4–6 months.
+  Each event has `priority`, `expires_in_months` and `default_choice` in data/decisions.json.
+- Scenario intro, victory and defeat are still full-screen story windows.
+
 ## Visual style (v1)
 Placeholder colored isometric diamonds/boxes, one color per building type, simple labels.
 Sprite-swappable by design: every building/tile points to a data entry with a `sprite` path

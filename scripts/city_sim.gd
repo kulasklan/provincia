@@ -10,7 +10,7 @@ signal stats_changed
 signal month_ended
 @warning_ignore("unused_signal")
 signal message(text: String)   # sent by the view, seasons and politics
-signal story(title: String, paragraphs: Array)   # river warnings, floods
+signal story(title: String, paragraphs: Array, priority: String)   # river warnings, floods (inbox cards)
 
 const MONTHS := ["Ianuarius", "Februarius", "Martius", "Aprilis", "Maius", "Iunius",
 	"Iulius", "Augustus", "September", "October", "November", "December"]
@@ -48,6 +48,7 @@ var last_river := {}          # last spring's river event: {"id", "year", "lost"
 
 # Politics (scripts/politics.gd) sets these; the monthly rules read them.
 var politics = null
+var inbox = null   # scripts/inbox.gd, saved with the city
 var mods := {}   # tax_mult, sell_mult, buy_mult, guard_reach_mult, raid_mult, extra_emigration, block_immigration
 
 var speed := 1          # 0 = paused
@@ -143,7 +144,7 @@ func monthly_tick() -> void:
 	map_changed.emit()
 	stats_changed.emit()
 	for p in popups:
-		story.emit(p[0], p[1])
+		story.emit(p[0], p[1], p[2])
 
 
 # ---------- river ----------

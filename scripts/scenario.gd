@@ -4,7 +4,8 @@ extends Node
 
 signal changed
 signal started
-signal story(title: String, paragraphs: Array, kind: String)   # kind: intro, event, won, lost
+signal story(title: String, paragraphs: Array, kind: String)   # big windows: intro, won, lost
+signal notice(title: String, paragraphs: Array, priority: String)   # events during play: inbox cards
 
 var sim
 var path := ""
@@ -140,7 +141,8 @@ func _fire_events() -> void:
 			continue
 		fired.append(i)
 		_apply_event(e)
-		story.emit(e.get("title", ""), e.get("text", []), "event")
+		var default_priority: String = GameData.decisions.get("inbox", {}).get("story_default_priority", "red")
+		notice.emit(e.get("title", ""), e.get("text", []), e.get("priority", default_priority))
 
 
 func _apply_event(e: Dictionary) -> void:

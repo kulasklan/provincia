@@ -83,7 +83,7 @@ static func event_month() -> int:
 	return int(GameData.river.get("event_month", 3))
 
 
-## Called after the calendar moves to a new month. Returns story popups [[title, paragraphs]].
+## Called after the calendar moves to a new month. Returns inbox cards [[title, paragraphs, priority]].
 static func after_month(sim) -> Array:
 	var popups := []
 	var eff: Dictionary = sim.river_effect
@@ -93,7 +93,7 @@ static func after_month(sim) -> Array:
 		sim.river_forecast = _roll(sim)
 		var ev := river_event(sim.river_forecast)
 		if ev.has("warning"):
-			popups.append(["%s expected" % ev.get("name", "River event"), ev["warning"]])
+			popups.append(["%s expected" % ev.get("name", "River event"), ev["warning"], ev.get("priority", "red")])
 	if sim.month == event_month() and sim.river_forecast != "":
 		var id: String = sim.river_forecast
 		sim.river_forecast = ""
@@ -104,7 +104,7 @@ static func after_month(sim) -> Array:
 			sim.last_river["lost"] = lost.size()
 			var text: Array = ev.get("happened", []).duplicate()
 			text.append(", ".join(PackedStringArray(lost)) if not lost.is_empty() else "Nothing. Every building stood firm.")
-			popups.append([ev.get("name", "Flood"), text])
+			popups.append([ev.get("name", "Flood"), text, ev.get("priority", "red")])
 		elif ev.has("duration_months"):
 			sim.river_effect = {"id": id, "months_left": int(ev["duration_months"])}
 			sim.message.emit(String(ev.get("happened", ev.get("name", ""))))

@@ -17,7 +17,7 @@
   ],
   "events": [
     {
-      "month": 18,
+      "month": 18, "priority": "red",
       "title": "A Letter from the Quartermaster",
       "text": [
         "From Aulus Pinarius, quartermaster of the northern roads, to the Legatus. Greetings.",
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "month": 40, "type": "embargo", "months": 4,
+      "month": 40, "type": "embargo", "months": 4, "priority": "red",
       "title": "Bridge Washed Out",
       "text": [
         "Spring floods have taken the bridge on the coast road. No traders will reach the valley for four months.",

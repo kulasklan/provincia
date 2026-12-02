@@ -93,6 +93,13 @@
     "good_flood": { "label": "The river's gift", "effects": { "plebs": 4, "merchants": 3 }, "months": 8 },
     "drought": { "label": "Fear of drought", "effects": { "plebs": -6, "merchants": -3 }, "months": 6 }
   },
+  "dismissal_warning": {
+    "title": "The Senate Is Losing Patience",
+    "text": [
+      "A friend in Rome writes in haste: the Senate speaks of recalling you. Your name is said in the Curia with a sneer.",
+      "Raise the Senate's approval above the danger line soon, or a courier with black wax will be at your door. Open Politics to see what they want."
+    ]
+  },
   "dismissal_story": [
     "A courier arrives with a letter sealed in black wax. The Senate, \"having lost confidence in the governor of the frontier\", relieves you of your office.",
     "Somewhere in Rome a rival smiles. Try again, Legatus."

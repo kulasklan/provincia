@@ -19,7 +19,7 @@
   ],
   "events": [
     {
-      "month": 12, "type": "funds", "amount": 300,
+      "month": 12, "type": "funds", "amount": 300, "priority": "green",
       "title": "A Modest Grant",
       "text": [
         "A courier arrives with a sealed purse and a note from an old friend in the treasury: \"Not much, but more than the Senate meant to give you. Spend it well.\"",
