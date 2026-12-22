@@ -106,11 +106,52 @@ static func _factor(sim, scenario, politics, faction_id: String, f: Dictionary) 
 			if not problems.is_empty():
 				detail += " (soldiers %s)" % ", ".join(PackedStringArray(problems.keys()))
 			return _result(f, _lerp_factor(f, float(ok) / list.size()), detail)
+		"appeal":
+			var counts := appeal_share(sim)
+			if counts.is_empty() or counts["total"] <= 0.0:
+				return {}   # no fountains (or nobody) yet: nothing to like (no penalty either)
+			var share: float = counts["near"] / maxf(1.0, counts["total"])
+			return _result(f, _lerp_factor(f, share), "%d%% of people live near a fountain" % roundi(share * 100))
 		"treasury":
 			if sim.funds >= 0:
 				return {}
 			return _result(f, float(f.get("in_debt", -15)), "the province owes money")
 	return {}
+
+
+## True if a house lies within the appeal radius of a building with "appeal" (e.g. a Fountain).
+static func house_has_appeal(sim, h: Dictionary, sources: Array) -> bool:
+	for s in sources:
+		var r := int(sim.def_of(s)["appeal"].get("radius", 0))
+		var dx := maxi(0, maxi(s["x"] - (h["x"] + h["w"] - 1), h["x"] - (s["x"] + s["w"] - 1)))
+		var dy := maxi(0, maxi(s["y"] - (h["y"] + h["h"] - 1), h["y"] - (s["y"] + s["h"] - 1)))
+		if maxi(dx, dy) <= r:
+			return true
+	return false
+
+
+static func appeal_sources(sim) -> Array:
+	var out := []
+	for b in sim.buildings.values():
+		if sim.def_of(b).has("appeal") and b["connected"]:
+			out.append(b)
+	return out
+
+
+## {"near": people near appeal, "total": all people}, or {} if no appeal buildings exist.
+static func appeal_share(sim) -> Dictionary:
+	var sources := appeal_sources(sim)
+	if sources.is_empty():
+		return {}
+	var near := 0
+	var total := 0
+	for h in sim.buildings.values():
+		if sim.type_of(h) != "house" or h["pop"] <= 0:
+			continue
+		total += h["pop"]
+		if house_has_appeal(sim, h, sources):
+			near += h["pop"]
+	return {"near": float(near), "total": float(total)}
 
 
 ## Share of people who have a need met: a good from the market, a service, or market access.

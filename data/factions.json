@@ -11,6 +11,7 @@
         { "type": "need_share", "need": "firewood", "label": "Warm homes", "at_zero": -12, "at_full": 4 },
         { "type": "need_share", "need": "entertainment", "label": "Entertainment", "at_zero": -6, "at_full": 10 },
         { "type": "unemployment", "label": "Work for all", "at_zero": 6, "at_half": -20 },
+        { "type": "appeal", "label": "Pleasant streets (fountains)", "at_zero": 0, "at_full": 5 },
         { "type": "policy", "policy": "tax_level", "label": "Taxes" }
       ]
     },

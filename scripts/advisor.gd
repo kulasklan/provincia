@@ -4,6 +4,7 @@ extends RefCounted
 
 const Seasons = preload("res://scripts/sim/seasons.gd")
 const Defense = preload("res://scripts/sim/defense.gd")
+const Factors = preload("res://scripts/sim/faction_factors.gd")
 
 const FLOOD_NOTE := "In the flood zone: a great flood may sweep it away."
 const POLITICS_LABELS := {
@@ -88,6 +89,9 @@ static func house_lines(sim, h: Dictionary) -> Array:
 		else:
 			have.append("%s: %s" % [GameData.good_name(g), "yes" if h.get(g, false) else "no"])
 	lines.append("    ".join(PackedStringArray(have)))
+	var sources: Array = Factors.appeal_sources(sim)
+	if not sources.is_empty():
+		lines.append("Near a fountain: " + ("yes - the Plebs like it" if Factors.house_has_appeal(sim, h, sources) else "no"))
 	if h["tier"] + 1 >= tiers.size():
 		lines.append("Top level reached.")
 		return lines
@@ -210,6 +214,8 @@ static func building_lines(sim, b: Dictionary) -> Array:
 				int(d.get("points", 0)), int(d.get("radius", 0)), roundi(float(d.get("points", 0)) * sim.staff_ratio(b)), roundi(sim.staff_ratio(b) * 100)])
 		"barracks":
 			lines.append_array(barracks_lines(sim, b))
+	if def.has("appeal"):
+		lines.append("Pleasant: houses within %d tiles count as 'near a fountain' (the Plebs like it)." % int(def["appeal"].get("radius", 0)))
 	if float(def.get("upkeep", 0)) > 0:
 		lines.append("Upkeep: %s / month" % str(def["upkeep"]))
 	return lines

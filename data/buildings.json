@@ -18,6 +18,13 @@
       "description": "Supplies water to houses within 8 road tiles. Needs no workers."
     },
     {
+      "id": "fountain", "name": "Fountain", "type": "service", "service": "water", "range": 12,
+      "cost": 150, "upkeep": 4, "workers": 0,
+      "appeal": { "radius": 3 },
+      "size": [1, 1], "height": 16, "color": "#7fb8e0", "label": "Fountain", "placement": "single", "sprite": "res://assets/sprites/fountain.png",
+      "description": "Supplies water to houses within 12 road tiles, like a better Well. Houses within 3 tiles find it pleasant: the Plebs like that. Needs no workers."
+    },
+    {
       "id": "market", "name": "Market", "type": "service", "service": "market", "range": 10,
       "distributes": ["food", "firewood", "pottery"],
       "cost": 120, "upkeep": 6, "workers": 4,

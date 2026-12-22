@@ -38,6 +38,7 @@ func _initialize() -> void:
 	test_factions(scene.get_node("Politics"))
 	test_inbox(scene)
 	test_defense(scene.get_node("Politics"))
+	test_fountain(scene.get_node("Politics"))
 	# Exercise the HUD text for every building and the trade window (catches UI script errors).
 	var hud = scene.get_node("HUD")
 	for b in sim.buildings.values():
@@ -579,6 +580,35 @@ func test_inbox(scene) -> void:
 		titles += "%s (%s); " % [it["title"], it["priority"]]
 	check(titles.contains("A Letter from Aulus (red)"), "scenario story event arrives as a red card (%s)" % titles)
 	check(not scene.dialogue.is_open(), "no blocking window during play" + ((": " + scene.dialogue._title.text) if scene.dialogue.is_open() else ""))
+
+
+func test_fountain(pol) -> void:
+	var Factors = load("res://scripts/sim/faction_factors.gd")
+	var Advisor = load("res://scripts/advisor.gd")
+	_fresh(20000)
+	for x in range(10, 31):
+		sim.place("road", x, 20)
+	sim.place("house", 10, 18)
+	sim.place("house", 22, 18)
+	check(sim.place("fountain", 12, 21) == "", "fountain placed")
+	sim.population = 50
+	_ticks(3)
+	var near: Dictionary = sim.buildings[sim.uid_at(Vector2i(10, 18))]
+	var far: Dictionary = sim.buildings[sim.uid_at(Vector2i(22, 18))]
+	check(near["water"] and far["water"], "fountain waters a house 11 road tiles away (a well reaches 8)")
+	var sources: Array = Factors.appeal_sources(sim)
+	check(Factors.house_has_appeal(sim, near, sources) and not Factors.house_has_appeal(sim, far, sources), "appeal only within 3 tiles")
+	var plebs: Dictionary = {}
+	for f in gd.factions["factions"]:
+		if f["id"] == "plebs":
+			plebs = f
+	var found := false
+	for c in Factors.contributions(sim, scenario, pol, plebs):
+		if c["label"].contains("fountain"):
+			found = c["value"] > 0.0
+			print("  plebs: %s %+.1f (%s)" % [c["label"], c["value"], c["detail"]])
+	check(found, "Plebs like living near a fountain (%d / %d people)" % [near["pop"], far["pop"]])
+	check("\n".join(PackedStringArray(Advisor.house_lines(sim, near))).contains("Near a fountain: yes"), "house info says near a fountain")
 
 
 func test_defense(pol) -> void:
