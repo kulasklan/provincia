@@ -21,6 +21,13 @@ var _textures := {}
 var _font: Font
 var _defense_grid := PackedFloat32Array()   # cached ratings for the defense overlay
 var _defense_dirty := true
+var _flat := []           # roads and other flat buildings (drawn first)
+var _sorted := []         # [depth key, kind, ref] for buildings, trees and rocks, back to front
+var _order_dirty := true
+var _terrain: Node2D
+
+const KIND_BUILDING := 0
+const KIND_DECOR := 1
 
 
 func _ready() -> void:
@@ -30,7 +37,14 @@ func _ready() -> void:
 
 func set_sim(s) -> void:
 	sim = s
+	_terrain = Node2D.new()
+	_terrain.name = "Terrain"
+	_terrain.set_script(load("res://scripts/terrain_layer.gd"))
+	_terrain.show_behind_parent = true
+	add_child(_terrain)
+	_terrain.set_sim(sim)
 	sim.map_changed.connect(queue_redraw)
+	sim.map_changed.connect(func(): _order_dirty = true)
 	sim.map_changed.connect(func(): _defense_dirty = true)
 	sim.stats_changed.connect(func(): _defense_dirty = true)
 
@@ -128,22 +142,18 @@ func _apply() -> void:
 func _draw() -> void:
 	if sim == null or sim.width == 0:
 		return
-	_draw_terrain()
-	var flat := []
-	var boxes := []
-	for b in sim.buildings.values():
-		if _height_of(b) <= 0.0:
-			flat.append(b)
-		else:
-			boxes.append(b)
-	for b in flat:
+	if _order_dirty:
+		_rebuild_order()
+	for b in _flat:
 		_draw_building(b)
 	_draw_defense_overlay()
 	_draw_flood_zone()
 	_draw_service_reach()
-	boxes.sort_custom(func(a, c): return a["x"] + a["w"] + a["y"] + a["h"] < c["x"] + c["w"] + c["y"] + c["h"])
-	for b in boxes:
-		_draw_building(b)
+	for item in _sorted:
+		if item[1] == KIND_BUILDING:
+			_draw_building(item[2])
+		else:
+			_draw_decor(item[2])
 	_draw_selection()
 	_draw_preview()
 
@@ -206,30 +216,43 @@ func _draw_selection() -> void:
 			draw_line(pts[i], top[i], Color(1, 0.9, 0.2), 1.5)
 
 
-func _draw_terrain() -> void:
+## Depth key: twice the footprint's centre (x + y). For square footprints that don't overlap,
+## the one further back always gets the smaller key, so drawing in key order is correct.
+static func depth_key(x: float, y: float, w: int, h: int) -> float:
+	return 2.0 * x + w - 1 + 2.0 * y + h - 1
+
+
+func _rebuild_order() -> void:
+	_order_dirty = false
+	_flat.clear()
+	_sorted.clear()
+	for b in sim.buildings.values():
+		if _height_of(b) <= 0.0:
+			_flat.append(b)
+		else:
+			_sorted.append([depth_key(b["x"], b["y"], b["w"], b["h"]), KIND_BUILDING, b])
 	for y in sim.height:
 		for x in sim.width:
-			var tid: String = sim.terrain[sim.idx(x, y)]
-			var td: Dictionary = GameData.terrain[tid]
-			var pts := Iso.footprint(x, y, 1, 1)
-			var tex := _texture(td.get("sprite", ""))
-			if tex:
-				draw_texture(tex, pts[2] - Vector2(tex.get_width() / 2.0, tex.get_height()))
-				continue
-			var c: Color = sim.terrain_color(tid)
-			if (x + y) % 2 == 1:
-				c = c.darkened(0.05)
-			draw_colored_polygon(pts, c)
-			var base := Iso.tile_to_world(x, y)
-			match td.get("decor", ""):
-				"tree":
-					draw_colored_polygon(PackedVector2Array([
-						base + Iso.SCALE * Vector2(-9, 4), base + Iso.SCALE * Vector2(9, 4), base + Iso.SCALE * Vector2(0, -22)]), c.darkened(0.35))
-				"rock":
-					draw_colored_polygon(PackedVector2Array([
-						base + Iso.SCALE * Vector2(-16, 6), base + Iso.SCALE * Vector2(14, 6), base + Iso.SCALE * Vector2(-2, -10)]), c.lightened(0.15))
-					draw_colored_polygon(PackedVector2Array([
-						base + Iso.SCALE * Vector2(-2, 6), base + Iso.SCALE * Vector2(14, 6), base + Iso.SCALE * Vector2(-2, -10)]), c.darkened(0.2))
+			var i: int = sim.idx(x, y)
+			if sim.owner_uid[i] == -1 and GameData.terrain[sim.terrain[i]].get("decor", "") != "":
+				_sorted.append([depth_key(x, y, 1, 1), KIND_DECOR, Vector2i(x, y)])
+	_sorted.sort_custom(func(a, c): return a[0] < c[0])
+
+
+## A tree or rock standing on a tile.
+func _draw_decor(t: Vector2i) -> void:
+	var tid: String = sim.terrain[sim.idx(t.x, t.y)]
+	var c: Color = sim.terrain_color(tid)
+	var base := Iso.tile_to_world(t.x, t.y)
+	match GameData.terrain[tid].get("decor", ""):
+		"tree":
+			draw_colored_polygon(PackedVector2Array([
+				base + Iso.SCALE * Vector2(-9, 4), base + Iso.SCALE * Vector2(9, 4), base + Iso.SCALE * Vector2(0, -22)]), c.darkened(0.35))
+		"rock":
+			draw_colored_polygon(PackedVector2Array([
+				base + Iso.SCALE * Vector2(-16, 6), base + Iso.SCALE * Vector2(14, 6), base + Iso.SCALE * Vector2(-2, -10)]), c.lightened(0.15))
+			draw_colored_polygon(PackedVector2Array([
+				base + Iso.SCALE * Vector2(-2, 6), base + Iso.SCALE * Vector2(14, 6), base + Iso.SCALE * Vector2(-2, -10)]), c.darkened(0.2))
 
 
 func _height_of(b: Dictionary) -> float:
