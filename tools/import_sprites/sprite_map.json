@@ -1,0 +1,19 @@
+{
+  "_help": "Which raw file is which building, and the footprint (tiles) it was drawn for. import_tile_w = width in pixels of one tile in the imported files (higher than the game's tile so zooming in stays sharp).",
+  "import_tile_w": 256,
+  "raw_dir": "res://assets/sprites/raw",
+  "out_dir": "res://assets/sprites",
+  "manifest": "res://data/sprites.json",
+  "sprites": {
+    "house_tent":    { "footprint": [2, 2], "for": "housing tier tent" },
+    "house_shack":   { "footprint": [2, 2], "for": "housing tier shack" },
+    "house_cottage": { "footprint": [2, 2], "for": "housing tier cottage" },
+    "house_domus":   { "footprint": [2, 2], "for": "housing tier domus" },
+    "market":        { "footprint": [3, 3], "for": "building market" },
+    "well":          { "footprint": [1, 1], "for": "building well" },
+    "fountain":      { "footprint": [1, 1], "for": "building fountain (not in buildings.json yet)" },
+    "granary":       { "footprint": [2, 2], "for": "building granary" },
+    "smithy":        { "footprint": [2, 2], "for": "building smithy" },
+    "barracks":      { "footprint": [3, 3], "for": "building barracks" }
+  }
+}

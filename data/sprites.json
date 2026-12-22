@@ -1,0 +1,104 @@
+{
+  "_help": "Written by tools/import_sprites. anchor = pixel of the plinth's bottom corner.",
+  "import_tile_w": 256,
+  "sprites": {
+    "res://assets/sprites/fountain.png": {
+      "anchor": [
+        128.5,
+        199.9
+      ],
+      "footprint": [
+        1,
+        1
+      ],
+      "size": [
+        257,
+        200
+      ]
+    },
+    "res://assets/sprites/house_cottage.png": {
+      "anchor": [
+        257.2,
+        409.7
+      ],
+      "footprint": [
+        2,
+        2
+      ],
+      "size": [
+        514,
+        411
+      ]
+    },
+    "res://assets/sprites/house_domus.png": {
+      "anchor": [
+        256.9,
+        363.9
+      ],
+      "footprint": [
+        2,
+        2
+      ],
+      "size": [
+        514,
+        365
+      ]
+    },
+    "res://assets/sprites/house_shack.png": {
+      "anchor": [
+        257,
+        383.5
+      ],
+      "footprint": [
+        2,
+        2
+      ],
+      "size": [
+        514,
+        384
+      ]
+    },
+    "res://assets/sprites/house_tent.png": {
+      "anchor": [
+        257,
+        276
+      ],
+      "footprint": [
+        2,
+        2
+      ],
+      "size": [
+        514,
+        277
+      ]
+    },
+    "res://assets/sprites/market.png": {
+      "anchor": [
+        385.1,
+        502.5
+      ],
+      "footprint": [
+        3,
+        3
+      ],
+      "size": [
+        771,
+        504
+      ]
+    },
+    "res://assets/sprites/well.png": {
+      "anchor": [
+        128.5,
+        207
+      ],
+      "footprint": [
+        1,
+        1
+      ],
+      "size": [
+        257,
+        207
+      ]
+    }
+  }
+}

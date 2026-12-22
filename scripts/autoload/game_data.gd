@@ -18,6 +18,7 @@ var river := {}              # yearly river events (data/river.json)
 var factions := {}           # factions, policies, approval effects, reactions (data/factions.json)
 var decisions := {}          # political decision events (data/decisions.json)
 var defense := {}            # defense rating, garrison supply, weapons (data/defense.json)
+var sprites := {}            # imported sprite anchors (data/sprites.json, written by tools/import_sprites)
 
 var progress_path := "user://progress.json"   # tests point this elsewhere
 var settings_path := "user://settings.json"
@@ -97,6 +98,8 @@ func load_all() -> void:
 		f["_color"] = Color(f.get("color", "#ffffff"))
 	decisions = _load_json("res://data/decisions.json")
 	defense = _load_json("res://data/defense.json")
+	if FileAccess.file_exists("res://data/sprites.json"):
+		sprites = _load_json("res://data/sprites.json")
 
 
 func load_json(path: String) -> Dictionary:

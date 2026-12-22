@@ -14,7 +14,7 @@
     {
       "id": "well", "name": "Well", "type": "service", "service": "water", "range": 8,
       "cost": 60, "upkeep": 2, "workers": 0,
-      "size": [1, 1], "height": 14, "color": "#4a90d9", "label": "Well", "placement": "single", "sprite": "",
+      "size": [1, 1], "height": 14, "color": "#4a90d9", "label": "Well", "placement": "single", "sprite": "res://assets/sprites/well.png",
       "description": "Supplies water to houses within 8 road tiles. Needs no workers."
     },
     {

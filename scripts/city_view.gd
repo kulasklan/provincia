@@ -25,6 +25,7 @@ var _defense_dirty := true
 
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # big sprites drawn small stay smooth
 
 
 func set_sim(s) -> void:
@@ -259,7 +260,9 @@ func _draw_building(b: Dictionary) -> void:
 	var pts := Iso.footprint(b["x"], b["y"], b["w"], b["h"])
 	var tex := _texture(sprite)
 	if tex:
-		draw_texture(tex, pts[2] - Vector2(tex.get_width() / 2.0, tex.get_height()))
+		_draw_sprite(tex, sprite, pts[2])
+		if not is_house:
+			label = ""   # the picture says what it is
 	else:
 		_draw_box(pts, h, color)
 	var top_center: Vector2 = (pts[0] + pts[2]) * 0.5 - Vector2(0, h)
@@ -343,6 +346,19 @@ func _closed(pts: PackedVector2Array) -> PackedVector2Array:
 	var c := pts.duplicate()
 	c.append(pts[0])
 	return c
+
+
+## Stand a sprite on its tiles: its anchor (plinth bottom corner, from data/sprites.json)
+## goes on the footprint's bottom corner. Imported sprites are drawn at a higher resolution
+## than the tile, so they are scaled down here and stay sharp when zooming in.
+func _draw_sprite(tex: Texture2D, path: String, bottom: Vector2) -> void:
+	var info: Dictionary = GameData.sprites.get("sprites", {}).get(path, {})
+	if info.is_empty():
+		draw_texture(tex, bottom - Vector2(tex.get_width() / 2.0, tex.get_height()))
+		return
+	var s: float = Iso.TILE_W / float(GameData.sprites.get("import_tile_w", Iso.TILE_W))
+	var anchor := Vector2(info["anchor"][0], info["anchor"][1]) * s
+	draw_texture_rect(tex, Rect2(bottom - anchor, tex.get_size() * s), false)
 
 
 func _texture(path: String) -> Texture2D:
