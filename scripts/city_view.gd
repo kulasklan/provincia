@@ -4,6 +4,8 @@ extends Node2D
 
 const Iso = preload("res://scripts/iso.gd")
 const Defense = preload("res://scripts/sim/defense.gd")
+const Effects = preload("res://scripts/view_effects.gd")
+const Walkers = preload("res://scripts/walkers.gd")
 const BULLDOZE := "bulldoze"
 
 signal tool_changed(tool: String)
@@ -25,6 +27,9 @@ var _flat := []           # roads and other flat buildings (drawn first)
 var _sorted := []         # [depth key, kind, ref] for buildings, trees and rocks, back to front
 var _order_dirty := true
 var _terrain: Node2D
+var _water_tiles := []    # river tiles (animated)
+var _walkers = Walkers.new()   # decoration only
+var _time := 0.0
 
 const KIND_BUILDING := 0
 const KIND_DECOR := 1
@@ -56,7 +61,11 @@ func set_tool(t: String) -> void:
 	queue_redraw()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_time += delta
+	if sim != null:
+		_walkers.update(sim, delta)
+	queue_redraw()   # water, smoke and walkers move every frame
 	var t := Iso.world_to_tile(get_global_mouse_position())
 	if t != hover:
 		hover = t
@@ -144,16 +153,30 @@ func _draw() -> void:
 		return
 	if _order_dirty:
 		_rebuild_order()
+	Effects.river(self, _water_tiles, _time)
 	for b in _flat:
 		_draw_building(b)
 	_draw_defense_overlay()
 	_draw_flood_zone()
 	_draw_service_reach()
+	# Walkers are merged into the back-to-front order so buildings in front hide them.
+	var people := []
+	for w in _walkers.list:
+		var p: Vector2 = _walkers.tile_pos(w)
+		people.append([2.0 * (p.x + p.y) + 0.01, w])
+	people.sort_custom(func(a, c): return a[0] < c[0])
+	var wi := 0
 	for item in _sorted:
+		while wi < people.size() and people[wi][0] < item[0]:
+			_walkers.draw_walker(self, people[wi][1])
+			wi += 1
 		if item[1] == KIND_BUILDING:
 			_draw_building(item[2])
 		else:
 			_draw_decor(item[2])
+	while wi < people.size():
+		_walkers.draw_walker(self, people[wi][1])
+		wi += 1
 	_draw_selection()
 	_draw_preview()
 
@@ -226,6 +249,12 @@ func _rebuild_order() -> void:
 	_order_dirty = false
 	_flat.clear()
 	_sorted.clear()
+	_water_tiles.clear()
+	var water: String = GameData.river.get("water_terrain", "water")
+	for y in sim.height:
+		for x in sim.width:
+			if sim.terrain[sim.idx(x, y)] == water:
+				_water_tiles.append(Vector2i(x, y))
 	for b in sim.buildings.values():
 		if _height_of(b) <= 0.0:
 			_flat.append(b)
@@ -288,8 +317,11 @@ func _draw_building(b: Dictionary) -> void:
 		var top: float = _draw_sprite(tex, sprite, pts[2], b["w"] + b["h"], Color(1, 1, 1, 0.55) if faded else Color.WHITE)
 		top_center.y = minf(top_center.y, top + 12.0 * Iso.SCALE)
 		label = ""   # the picture says what it is (house numbers are in the info panel)
+		var fr := _sprite_frame(tex, sprite, pts[2], b["w"] + b["h"])
+		Effects.draw_for_building(self, sim, b, sprite, fr[0], fr[1], top_center, _time)
 	else:
 		_draw_box(pts, h, color)
+		Effects.draw_for_building(self, sim, b, "", Vector2.ZERO, 1.0, top_center, _time)
 	if label != "":
 		_draw_text(top_center + Vector2(0, 4) * Iso.SCALE, label, roundi(11 * Iso.SCALE), Color.WHITE)
 	if not b["connected"] and def.get("type", "") != "road":
@@ -378,15 +410,19 @@ func _closed(pts: PackedVector2Array) -> PackedVector2Array:
 ## fp_sum = footprint width + height in tiles; a sprite drawn for another size is scaled to fit.
 ## Returns the y of the picture's top edge.
 func _draw_sprite(tex: Texture2D, path: String, bottom: Vector2, fp_sum: int, tint := Color.WHITE) -> float:
+	var fr := _sprite_frame(tex, path, bottom, fp_sum)
+	draw_texture_rect(tex, Rect2(fr[0], tex.get_size() * fr[1]), false, tint)
+	return fr[0].y
+
+
+## [top-left corner in the world, scale] for a sprite standing with its anchor on bottom.
+func _sprite_frame(tex: Texture2D, path: String, bottom: Vector2, fp_sum: int) -> Array:
 	var info: Dictionary = GameData.sprites.get("sprites", {}).get(path, {})
 	if info.is_empty():
-		draw_texture(tex, bottom - Vector2(tex.get_width() / 2.0, tex.get_height()), tint)
-		return bottom.y - tex.get_height()
+		return [bottom - Vector2(tex.get_width() / 2.0, tex.get_height()), 1.0]
 	var s: float = Iso.TILE_W / float(GameData.sprites.get("import_tile_w", Iso.TILE_W))
 	s *= float(fp_sum) / float(info["footprint"][0] + info["footprint"][1])
-	var anchor := Vector2(info["anchor"][0], info["anchor"][1]) * s
-	draw_texture_rect(tex, Rect2(bottom - anchor, tex.get_size() * s), false, tint)
-	return bottom.y - anchor.y
+	return [bottom - Vector2(info["anchor"][0], info["anchor"][1]) * s, s]
 
 
 func _texture(path: String) -> Texture2D:

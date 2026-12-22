@@ -39,6 +39,7 @@ func _initialize() -> void:
 	test_inbox(scene)
 	test_defense(scene.get_node("Politics"))
 	test_fountain(scene.get_node("Politics"))
+	test_walkers(scene)
 	# Exercise the HUD text for every building and the trade window (catches UI script errors).
 	var hud = scene.get_node("HUD")
 	for b in sim.buildings.values():
@@ -581,6 +582,31 @@ func test_inbox(scene) -> void:
 	check(titles.contains("A Letter from Aulus (red)"), "scenario story event arrives as a red card (%s)" % titles)
 	check(not scene.dialogue.is_open(), "no blocking window during play" + ((": " + scene.dialogue._title.text) if scene.dialogue.is_open() else ""))
 
+
+func test_walkers(scene) -> void:
+	var view = scene.get_node("CityView")
+	check(view._walkers != null, "walkers module loaded")
+	_fresh(5000)
+	for x in range(10, 25):
+		sim.place("road", x, 20)
+	for x in range(10, 20, 2):
+		sim.place("house", x, 18)
+	sim.place("well", 12, 21)
+	sim.place("market", 15, 21)
+	_ticks(4)
+	var before := [sim.funds, sim.population, sim.buildings.size(), sim.stock.duplicate()]
+	sim.speed = 1
+	for i in 600:
+		view._walkers.update(sim, 0.05)
+	sim.speed = 0
+	print("  walkers on the roads: %d (population %d)" % [view._walkers.list.size(), sim.population])
+	check(view._walkers.list.size() > 0, "citizens walk the roads")
+	var ok := true
+	for w in view._walkers.list:
+		if not sim.is_road(Vector2i(w["path"][w["i"]])):
+			ok = false
+	check(ok, "walkers stay on roads")
+	check(before == [sim.funds, sim.population, sim.buildings.size(), sim.stock], "walkers change nothing in the game")
 
 func test_fountain(pol) -> void:
 	var Factors = load("res://scripts/sim/faction_factors.gd")

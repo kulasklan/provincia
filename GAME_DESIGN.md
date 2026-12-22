@@ -134,6 +134,15 @@ Placeholder colored isometric diamonds/boxes, one color per building type, simpl
 Sprite-swappable by design: every building/tile points to a data entry with a `sprite` path
 so real art can replace shapes later without code changes.
 
+### Art and animation (first pass)
+- Tiles are 128x64. Housing plots are 2x2 (4x the people of the old 1-tile plot), Market 3x3.
+- Raw art goes in `assets/sprites/raw/`; `tools/import_sprites` trims it, checks transparency,
+  finds the plinth, scales it to its footprint and writes the anchor to `data/sprites.json`.
+  Buildings without art keep their coloured box.
+- Fountain: a better Well that adds appeal (Plebs like living within 3 tiles of one).
+- Life (decoration only, never affects the rules): rippling water in wells and fountains,
+  chimney smoke, river movement, and small citizens walking the roads. Numbers in `data/effects.json`.
+
 ## Data-driven design
 Buildings, goods, housing tiers, scenarios and campaign text live in JSON/Resource files,
 not hard-coded, so new content is added without touching code.

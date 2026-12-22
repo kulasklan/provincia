@@ -1,0 +1,26 @@
+{
+  "_help": "Decoration only, no effect on the game. Sprite effects use pixel positions in the imported picture (assets/sprites/*.png). 'buildings' are for placeholder boxes: smoke rises from the top centre while the building works.",
+  "sprites": {
+    "res://assets/sprites/well.png": [
+      { "type": "water", "at": [130, 84], "size": [24, 9] }
+    ],
+    "res://assets/sprites/fountain.png": [
+      { "type": "water", "at": [124, 100], "size": [38, 14] },
+      { "type": "spout", "from": [176, 74], "to": [162, 98] }
+    ],
+    "res://assets/sprites/house_tent.png": [ { "type": "smoke", "at": [258, 160] } ],
+    "res://assets/sprites/house_shack.png": [ { "type": "smoke", "at": [304, 38] } ],
+    "res://assets/sprites/house_cottage.png": [ { "type": "smoke", "at": [228, 98] } ]
+  },
+  "buildings": {
+    "smithy": [ { "type": "smoke" } ],
+    "pottery_workshop": [ { "type": "smoke" } ]
+  },
+  "smoke": { "puffs": 6, "rise": 80, "seconds": 3.5, "color": "#b9b4ab", "alpha": 0.6, "size": 1.4 },
+  "river": { "streaks_per_tile": 2, "speed": 0.25 },
+  "walkers": {
+    "people_per_walker": 12, "max": 60, "spawn_per_second": 2.0,
+    "tiles_per_second": 1.4, "height_px": 20, "max_trip_tiles": 40,
+    "tunics": ["#9c3b2f", "#c9a24a", "#5a6f8c", "#7b8f4a", "#e8e0cc", "#8a5a3c"]
+  }
+}
