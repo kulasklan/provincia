@@ -1,8 +1,10 @@
 extends RefCounted
 ## Isometric math helpers. Tile (x, y) has its center at tile_to_world(x, y).
 
-const TILE_W := 64.0
-const TILE_H := 32.0
+const TILE_W := 128.0
+const TILE_H := 64.0
+## Pixel sizes in the data (building heights) were made for 64-wide tiles; multiply by this.
+const SCALE := TILE_W / 64.0
 
 
 static func tile_to_world(x: float, y: float) -> Vector2:

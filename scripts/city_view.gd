@@ -224,19 +224,19 @@ func _draw_terrain() -> void:
 			match td.get("decor", ""):
 				"tree":
 					draw_colored_polygon(PackedVector2Array([
-						base + Vector2(-9, 4), base + Vector2(9, 4), base + Vector2(0, -22)]), c.darkened(0.35))
+						base + Iso.SCALE * Vector2(-9, 4), base + Iso.SCALE * Vector2(9, 4), base + Iso.SCALE * Vector2(0, -22)]), c.darkened(0.35))
 				"rock":
 					draw_colored_polygon(PackedVector2Array([
-						base + Vector2(-16, 6), base + Vector2(14, 6), base + Vector2(-2, -10)]), c.lightened(0.15))
+						base + Iso.SCALE * Vector2(-16, 6), base + Iso.SCALE * Vector2(14, 6), base + Iso.SCALE * Vector2(-2, -10)]), c.lightened(0.15))
 					draw_colored_polygon(PackedVector2Array([
-						base + Vector2(-2, 6), base + Vector2(14, 6), base + Vector2(-2, -10)]), c.darkened(0.2))
+						base + Iso.SCALE * Vector2(-2, 6), base + Iso.SCALE * Vector2(14, 6), base + Iso.SCALE * Vector2(-2, -10)]), c.darkened(0.2))
 
 
 func _height_of(b: Dictionary) -> float:
 	var def: Dictionary = GameData.buildings[b["id"]]
 	if def.get("type", "") == "house":
-		return float(GameData.housing_tiers[b["tier"]].get("height", 10))
-	return float(def.get("height", 10))
+		return float(GameData.housing_tiers[b["tier"]].get("height", 10)) * Iso.SCALE
+	return float(def.get("height", 10)) * Iso.SCALE
 
 
 func _draw_building(b: Dictionary) -> void:
@@ -267,11 +267,11 @@ func _draw_building(b: Dictionary) -> void:
 		_draw_box(pts, h, color)
 	var top_center: Vector2 = (pts[0] + pts[2]) * 0.5 - Vector2(0, h)
 	if label != "":
-		_draw_text(top_center + Vector2(0, 4), label, 11, Color.WHITE)
+		_draw_text(top_center + Vector2(0, 4) * Iso.SCALE, label, roundi(11 * Iso.SCALE), Color.WHITE)
 	if not b["connected"] and def.get("type", "") != "road":
-		draw_circle(top_center - Vector2(0, 10), 5, Color(0.9, 0.15, 0.1))   # red: needs a road
+		draw_circle(top_center - Vector2(0, 10) * Iso.SCALE, 5 * Iso.SCALE, Color(0.9, 0.15, 0.1))   # red: needs a road
 	elif _has_problem(b, def):
-		draw_circle(top_center - Vector2(0, 10), 5, Color(1.0, 0.6, 0.1))    # orange: workers/input/storage problem
+		draw_circle(top_center - Vector2(0, 10) * Iso.SCALE, 5 * Iso.SCALE, Color(1.0, 0.6, 0.1))    # orange: workers/input/storage problem
 
 
 func _has_problem(b: Dictionary, def: Dictionary) -> bool:
@@ -332,11 +332,11 @@ func _draw_preview() -> void:
 			col = Color(1, 0.55, 0.1, 0.55)
 		draw_colored_polygon(Iso.footprint(p.x, p.y, size.x, size.y), col)
 	if tool != BULLDOZE and total > 0:
-		_draw_text(Iso.tile_to_world(hover.x, hover.y) - Vector2(0, 30), "%d denarii" % total, 13, Color(1, 1, 0.7))
+		_draw_text(Iso.tile_to_world(hover.x, hover.y) - Vector2(0, 30) * Iso.SCALE, "%d denarii" % total, roundi(13 * Iso.SCALE), Color(1, 1, 0.7))
 
 
 func _draw_text(center: Vector2, text: String, font_size: int, color: Color) -> void:
-	var w := 120.0
+	var w := 120.0 * Iso.SCALE
 	var pos := center + Vector2(-w / 2.0, font_size * 0.35)
 	draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, w, font_size, 3, Color(0, 0, 0, 0.8))
 	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, w, font_size, color)

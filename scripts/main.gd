@@ -145,6 +145,7 @@ func _center_camera() -> void:
 	var h: float = sim.height
 	cam.bounds = Rect2(Vector2(-h * Iso.TILE_W * 0.5, 0), Vector2((w + h) * Iso.TILE_W * 0.5, (w + h) * Iso.TILE_H * 0.5))
 	cam.position = Iso.tile_to_world(w * 0.5, h * 0.5)
+	cam.zoom = Vector2(0.6, 0.6)
 	cam.make_current()
 
 

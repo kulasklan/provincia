@@ -3,8 +3,8 @@ extends Camera2D
 
 const PAN_SPEED := 700.0
 const ZOOM_STEP := 1.12
-const ZOOM_MIN := 0.35
-const ZOOM_MAX := 2.5
+const ZOOM_MIN := 0.15
+const ZOOM_MAX := 2.0
 
 var bounds := Rect2()   # world-space area the camera center may move in
 var _panning := false
