@@ -257,6 +257,7 @@ static func _grow_houses(sim, st: Dictionary, houses: Array) -> void:
 	var unrest := int(sim.mods.get("extra_emigration", 0))   # unhappy Plebs leave
 	var total := 0
 	for h in houses:
+		var tiles: int = h["w"] * h["h"]   # people move per tile of housing, so big plots fill as fast
 		var target := _best_tier(h)
 		if target > h["tier"]:
 			h["tier"] += 1          # grow one step per month
@@ -264,13 +265,13 @@ static func _grow_houses(sim, st: Dictionary, houses: Array) -> void:
 			h["tier"] = target      # decline immediately
 		var cap: int = sim.house_capacity(h)
 		if not h["connected"]:
-			h["pop"] = maxi(0, h["pop"] - int(econ.get("emigration_per_month", 1)))
+			h["pop"] = maxi(0, h["pop"] - int(econ.get("emigration_per_month", 1)) * tiles)
 		elif h["pop"] > cap:
 			h["pop"] = cap
 		elif h["pop"] < cap and not blocked:
-			h["pop"] = mini(cap, h["pop"] + int(econ.get("immigration_per_month", 2)))
+			h["pop"] = mini(cap, h["pop"] + int(econ.get("immigration_per_month", 2)) * tiles)
 		if unrest > 0:
-			h["pop"] = maxi(0, h["pop"] - unrest)
+			h["pop"] = maxi(0, h["pop"] - unrest * tiles)
 		total += h["pop"]
 	sim.population = total
 

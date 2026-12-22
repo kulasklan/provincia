@@ -7,8 +7,8 @@
       "description": "Connects buildings. Services reach houses only along roads. Can cross hills."
     },
     {
-      "id": "house", "name": "Housing Plot", "type": "house", "cost": 15, "upkeep": 0, "workers": 0,
-      "size": [1, 1], "placement": "area", "sprite": "",
+      "id": "house", "name": "Housing Plot", "type": "house", "cost": 60, "upkeep": 0, "workers": 0,
+      "size": [2, 2], "placement": "area", "sprite": "",
       "description": "Settlers move in if the plot touches a road. Grows with water, food and pottery. Residents provide workers."
     },
     {
@@ -21,7 +21,7 @@
       "id": "market", "name": "Market", "type": "service", "service": "market", "range": 10,
       "distributes": ["food", "firewood", "pottery"],
       "cost": 120, "upkeep": 6, "workers": 4,
-      "size": [2, 2], "height": 22, "color": "#c0504d", "label": "Market", "placement": "single", "sprite": "",
+      "size": [3, 3], "height": 22, "color": "#c0504d", "label": "Market", "placement": "single", "sprite": "res://assets/sprites/market.png",
       "description": "Hands out wheat, firewood and pottery from the city stores to houses within 10 road tiles. Fewer workers = shorter reach."
     },
     {

@@ -259,13 +259,14 @@ func _draw_building(b: Dictionary) -> void:
 	var h := _height_of(b)
 	var pts := Iso.footprint(b["x"], b["y"], b["w"], b["h"])
 	var tex := _texture(sprite)
+	var top_center: Vector2 = (pts[0] + pts[2]) * 0.5 - Vector2(0, h)
 	if tex:
-		_draw_sprite(tex, sprite, pts[2])
-		if not is_house:
-			label = ""   # the picture says what it is
+		var faded: bool = is_house and b["pop"] == 0   # empty plot: a pale picture
+		var top: float = _draw_sprite(tex, sprite, pts[2], b["w"] + b["h"], Color(1, 1, 1, 0.55) if faded else Color.WHITE)
+		top_center.y = minf(top_center.y, top + 12.0 * Iso.SCALE)
+		label = ""   # the picture says what it is (house numbers are in the info panel)
 	else:
 		_draw_box(pts, h, color)
-	var top_center: Vector2 = (pts[0] + pts[2]) * 0.5 - Vector2(0, h)
 	if label != "":
 		_draw_text(top_center + Vector2(0, 4) * Iso.SCALE, label, roundi(11 * Iso.SCALE), Color.WHITE)
 	if not b["connected"] and def.get("type", "") != "road":
@@ -306,7 +307,7 @@ func _draw_service_reach() -> void:
 		draw_colored_polygon(Iso.footprint(r.x, r.y, 1, 1), Color(1, 0.95, 0.3, 0.45))
 	for hu in sim.houses_served_by(b):
 		var hb: Dictionary = sim.buildings[hu]
-		draw_polyline(_closed(Iso.footprint(hb["x"], hb["y"], 1, 1)), Color(1, 0.95, 0.3), 2.0)
+		draw_polyline(_closed(Iso.footprint(hb["x"], hb["y"], hb["w"], hb["h"])), Color(1, 0.95, 0.3), 2.0)
 
 
 func _draw_preview() -> void:
@@ -351,14 +352,18 @@ func _closed(pts: PackedVector2Array) -> PackedVector2Array:
 ## Stand a sprite on its tiles: its anchor (plinth bottom corner, from data/sprites.json)
 ## goes on the footprint's bottom corner. Imported sprites are drawn at a higher resolution
 ## than the tile, so they are scaled down here and stay sharp when zooming in.
-func _draw_sprite(tex: Texture2D, path: String, bottom: Vector2) -> void:
+## fp_sum = footprint width + height in tiles; a sprite drawn for another size is scaled to fit.
+## Returns the y of the picture's top edge.
+func _draw_sprite(tex: Texture2D, path: String, bottom: Vector2, fp_sum: int, tint := Color.WHITE) -> float:
 	var info: Dictionary = GameData.sprites.get("sprites", {}).get(path, {})
 	if info.is_empty():
-		draw_texture(tex, bottom - Vector2(tex.get_width() / 2.0, tex.get_height()))
-		return
+		draw_texture(tex, bottom - Vector2(tex.get_width() / 2.0, tex.get_height()), tint)
+		return bottom.y - tex.get_height()
 	var s: float = Iso.TILE_W / float(GameData.sprites.get("import_tile_w", Iso.TILE_W))
+	s *= float(fp_sum) / float(info["footprint"][0] + info["footprint"][1])
 	var anchor := Vector2(info["anchor"][0], info["anchor"][1]) * s
-	draw_texture_rect(tex, Rect2(bottom - anchor, tex.get_size() * s), false)
+	draw_texture_rect(tex, Rect2(bottom - anchor, tex.get_size() * s), false, tint)
+	return bottom.y - anchor.y
 
 
 func _texture(path: String) -> Texture2D:

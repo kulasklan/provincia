@@ -14,7 +14,7 @@
   "river_schedule": { "113": "good_flood" },
   "goals": [
     { "type": "population", "target": 200 },
-    { "type": "houses", "tier": 2, "target": 8 },
+    { "type": "houses", "tier": 2, "target": 2 },
     { "type": "stock", "good": "food", "target": 200 }
   ],
   "events": [
@@ -33,7 +33,7 @@
       "They called it a promotion. Governor of a province, they said, as if the word could hide the truth: a muddy plain, a slow brown river, and forty settlers who followed my wagons because they had nowhere better to go.",
       "The man who arranged my appointment smiled when he shook my hand. He expects me to send letters begging for money within the year. I would rather eat river mud.",
       "Lay roads first; nothing grows without them. Give the people water, then bread from the farms through a market. When a granary holds a surplus, they will believe this place can last.",
-      "Goals: reach 200 citizens, raise 8 houses to Cottage or better, and keep 200 wheat in store, all within six years. Do not let the treasury sit in debt for six months."
+      "Goals: reach 200 citizens, raise 2 houses to Cottage or better, and keep 200 wheat in store, all within six years. Do not let the treasury sit in debt for six months."
     ],
     "won": [
       "Six winters ago this was a ford and a rumour. Today there are rooftops on both banks, smoke from the potters' kilns, and children who have never known hunger.",

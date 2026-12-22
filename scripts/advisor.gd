@@ -76,7 +76,7 @@ static func house_lines(sim, h: Dictionary) -> Array:
 	elif sim.stats.get("immigration_blocked", false):
 		lines.append("Not growing: too many unemployed in the city, settlers stay away")
 	else:
-		lines.append("Growing: +%d settlers per month" % int(GameData.econ("immigration_per_month", 2)))
+		lines.append("Growing: +%d settlers per month" % (int(GameData.econ("immigration_per_month", 2)) * h["w"] * h["h"]))
 	var have := []
 	for service in GameData.services:
 		have.append("%s: %s" % [service.capitalize(), "yes" if h.get(service, false) else "no"])
@@ -357,7 +357,8 @@ static func _population_breakdown(sim) -> Dictionary:
 	if sim.stats.get("immigration_blocked", false):
 		lines.append("Settlers stay away: too many unemployed. Build workplaces.")
 	elif room > 0:
-		lines.append("Each house with a road gains up to %d settlers a month." % int(GameData.econ("immigration_per_month", 2)))
+		var plot: Vector2i = sim.footprint("house")
+		lines.append("Each house with a road gains up to %d settlers a month." % (int(GameData.econ("immigration_per_month", 2)) * plot.x * plot.y))
 	var needs := PackedStringArray()
 	for t in tiers:
 		for n in t.get("needs", []):

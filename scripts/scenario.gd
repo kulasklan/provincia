@@ -82,7 +82,7 @@ func goal_progress(goal: Dictionary) -> Dictionary:
 		"houses":
 			for b in sim.buildings.values():
 				if sim.type_of(b) == "house" and b["tier"] >= int(goal.get("tier", 0)):
-					cur += 1
+					cur += sim.house_share(b)   # an old 1-tile house counts as a quarter
 	var target := float(goal.get("target", 0))
 	return {"label": describe_goal(goal), "current": cur, "target": target, "done": cur >= target}
 

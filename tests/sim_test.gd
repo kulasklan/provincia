@@ -73,13 +73,13 @@ func test_basic_town() -> void:
 	_fresh(1500)
 	for x in range(10, 21):
 		check(sim.place("road", x, 20) == "", "road %d" % x)
-	for x in range(10, 16):
-		check(sim.place("house", x, 19) == "", "house %d" % x)
+	for x in range(10, 16, 2):
+		check(sim.place("house", x, 18) == "", "house %d" % x)
 	check(sim.place("well", 12, 21) == "", "well")
 	check(sim.place("market", 16, 21) == "", "market")
 	check(sim.place("farm", 17, 21) != "", "farm overlapping market is rejected")
-	check(sim.place("farm", 18, 21) == "", "farm")
-	check(sim.place("house", 11, 19) != "", "occupied tile rejected")
+	check(sim.place("farm", 19, 21) == "", "farm")
+	check(sim.place("house", 11, 18) != "", "occupied tile rejected")
 	_forest(16, 18)
 	check(sim.place("woodcutter", 16, 18) == "", "woodcutter on forest")
 	check(sim.place("granary", 19, 18) == "", "granary")
@@ -104,14 +104,13 @@ func test_industry_and_trade() -> void:
 	check(sim.place("woodcutter", 16, 18) == "", "woodcutter")
 	for x in range(10, 30):
 		check(sim.place("road", x, 20) == "", "road %d" % x)
-	for x in range(10, 16):
-		sim.place("house", x, 19)
+	for x in range(10, 16, 2):
+		sim.place("house", x, 18)
 	sim.place("house", 10, 21)
-	sim.place("house", 11, 21)
 	check(sim.place("well", 12, 21) == "", "well")
 	check(sim.place("farm", 13, 21) == "", "farm 1")
 	check(sim.place("market", 16, 21) == "", "market")
-	check(sim.place("farm", 18, 21) == "", "farm 2")
+	check(sim.place("farm", 19, 21) == "", "farm 2")
 	check(sim.place("iron_mine", 24, 16) != "", "mine on grass rejected")
 	check(sim.place("iron_mine", 22, 21) == "", "mine on rock")
 	check(sim.place("clay_pit", 24, 16) != "", "clay pit away from river rejected")
@@ -213,11 +212,11 @@ func test_advisor() -> void:
 	_fresh(5000)
 	for x in range(10, 31):
 		sim.place("road", x, 20)
-	sim.place("house", 10, 19)
+	sim.place("house", 10, 18)
 	var h: Dictionary = sim.buildings[sim.uid_at(Vector2i(10, 19))]
 	check(Advisor.need_blocker(sim, h, "water") == "Needs water: no Well built yet", "no well explained")
-	sim.place("market", 22, 21)            # its road (22,20) is 13 road tiles from the house's road (10,20)
-	var m: Dictionary = sim.buildings[sim.uid_at(Vector2i(22, 21))]
+	sim.place("market", 23, 21)            # its road (23,20) is 13 road tiles from the house's road (11,20)
+	var m: Dictionary = sim.buildings[sim.uid_at(Vector2i(23, 21))]
 	m["staff"] = 4.0
 	var why: String = Advisor.need_blocker(sim, h, "food")
 	print("  advisor: " + why)
@@ -305,7 +304,7 @@ func test_seasons_and_river() -> void:
 	_fresh(5000)
 	for x in range(10, 21):
 		sim.place("road", x, 20)
-	sim.place("house", 10, 19)
+	sim.place("house", 10, 18)
 	sim.place("market", 10, 21)   # right next to the house: reach is short with few workers
 	sim.place("well", 14, 21)
 	sim.place("granary", 16, 21)
@@ -331,8 +330,8 @@ func _town_for_politics() -> void:
 	sim._compute_water_dist()
 	for x in range(10, 25):
 		sim.place("road", x, 20)
-	for x in range(10, 18):
-		sim.place("house", x, 19)
+	for x in range(10, 18, 2):
+		sim.place("house", x, 18)
 	sim.place("well", 12, 21)
 	sim.place("market", 14, 21)
 	sim.place("farm", 18, 21)
@@ -588,8 +587,8 @@ func test_defense(pol) -> void:
 	_fresh(20000)
 	for x in range(10, 31):
 		sim.place("road", x, 20)
-	for x in range(10, 30):
-		sim.place("house", x, 19)
+	for x in range(10, 30, 2):
+		sim.place("house", x, 18)
 	sim.place("well", 12, 21)
 	sim.place("market", 14, 21)
 	sim.place("granary", 17, 21)
@@ -603,7 +602,7 @@ func test_defense(pol) -> void:
 	check(sim.place("gate", 11, 24) == "", "gate placed on the palisade")
 	for y in [21, 22, 23, 25]:
 		sim.place("road", 11, y)
-	sim.place("house", 10, 25)
+	sim.place("house", 9, 25)
 	check(sim.is_road(Vector2i(11, 24)) and sim.buildings[sim.uid_at(Vector2i(10, 25))]["connected"], "the road runs through the gate")
 	check(sim.road_distances(sim.buildings[sim.uid_at(Vector2i(12, 21))], 8).has(Vector2i(11, 25)), "the well reaches past the gate")
 	var wall: Dictionary = sim.buildings[sim.uid_at(Vector2i(13, 24))]

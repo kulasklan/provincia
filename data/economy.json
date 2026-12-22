@@ -3,7 +3,7 @@
   "start_funds": 1500,
   "seconds_per_month": 4.0,
   "tax_per_resident": 0.35,
-  "immigration_per_month": 2,
+  "immigration_per_month": 2, "_migration_note": "immigration/emigration are per tile of housing: a 2x2 house gets 4x",
   "emigration_per_month": 1,
   "demolish_cost": 5,
   "worker_share": 0.4,

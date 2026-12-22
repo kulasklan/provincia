@@ -239,7 +239,14 @@ func footprint(id: String) -> Vector2i:
 
 
 func house_capacity(b: Dictionary) -> int:
-	return int(GameData.housing_tiers[b["tier"]].get("capacity", 0))
+	return roundi(float(GameData.housing_tiers[b["tier"]].get("capacity", 0)) * house_share(b))
+
+
+## How much of a full housing plot this house is: 1 for a normal plot, 0.25 for a
+## 1-tile house from an old save (plots used to be 1x1).
+func house_share(b: Dictionary) -> float:
+	var full := footprint("house")
+	return float(b["w"] * b["h"]) / float(maxi(1, full.x * full.y))
 
 
 func workers_of(b: Dictionary) -> int:
